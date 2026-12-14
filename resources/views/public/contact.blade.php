@@ -22,7 +22,7 @@
                 </div>
                 <x-form-field name="subject" label="Asunto (opcional)" />
                 <x-form-field name="message" label="Mensaje" type="textarea" required rows="5" />
-                <x-form-field name="website" label="Sitio web" tabindex="-1" autocomplete="off" class="checkout-form__honeypot" />
+                <x-bot-trap />
                 <div class="contact-form__actions">
                     <x-button type="submit">Enviar mensaje al estudio</x-button>
                 </div>

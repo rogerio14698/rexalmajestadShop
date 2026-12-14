@@ -3,6 +3,7 @@
     'description' => null,
     'canonical' => null,
     'image' => null,
+    'siteName' => 'Rexalmajestad',
     'noindex' => false,
 ])
 
@@ -15,7 +16,7 @@
 @endif
 <meta name="robots" content="{{ $noindex ? 'noindex, nofollow' : 'index, follow' }}">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Rexalmajestad">
+<meta property="og:site_name" content="{{ $siteName }}">
 <meta property="og:locale" content="es_ES">
 <meta property="og:title" content="{{ $title }}">
 @if ($description)

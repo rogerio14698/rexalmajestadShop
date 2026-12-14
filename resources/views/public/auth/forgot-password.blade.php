@@ -5,6 +5,7 @@
         @if (session('status'))<p role="status">{{ session('status') }}</p>@endif
         <form method="POST" action="{{ route('password.email') }}" class="checkout-form">
             @csrf
+        <x-bot-trap />
             <x-form-field name="email" label="Correo electrónico" type="email" required autocomplete="username" />
             @error('email')<p role="alert">{{ $message }}</p>@enderror
             <x-button type="submit">Enviar enlace</x-button>

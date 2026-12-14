@@ -23,6 +23,7 @@ class CustomerAccountTest extends TestCase
 
         $this->get(route('login'))->assertOk();
         $this->post(route('register.store'), [
+            '_form_token' => $this->formToken(),
             'name' => 'Cliente',
             'email' => 'cliente@example.test',
             'password' => 'password',
@@ -30,6 +31,7 @@ class CustomerAccountTest extends TestCase
         ])->assertSessionHasErrors('password');
 
         $this->post(route('register.store'), [
+            '_form_token' => $this->formToken(),
             'name' => 'Cliente',
             'email' => 'cliente@example.test',
             'password' => 'FuertePassword123',
@@ -66,6 +68,7 @@ class CustomerAccountTest extends TestCase
         Event::listen(Registered::class, fn () => throw new TransportException('SMTP caído'), true);
 
         $this->post(route('register.store'), [
+            '_form_token' => $this->formToken(),
             'name' => 'Cliente', 'email' => 'smtp-caido@example.test',
             'password' => 'FuertePassword123', 'password_confirmation' => 'FuertePassword123',
         ])->assertRedirect(route('verification.notice'))

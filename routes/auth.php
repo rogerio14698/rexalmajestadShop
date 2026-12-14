@@ -12,11 +12,11 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
     Route::get('/registro', [RegisteredUserController::class, 'create'])->name('register');
-    Route::post('/registro', [RegisteredUserController::class, 'store'])->middleware('throttle:5,1')->name('register.store');
+    Route::post('/registro', [RegisteredUserController::class, 'store'])->middleware(['throttle:register', 'bot.trap:email'])->name('register.store');
     Route::get('/iniciar-sesion', [AuthenticatedSessionController::class, 'create'])->name('login');
-    Route::post('/iniciar-sesion', [AuthenticatedSessionController::class, 'store'])->middleware('throttle:6,1')->name('login.store');
+    Route::post('/iniciar-sesion', [AuthenticatedSessionController::class, 'store'])->middleware(['throttle:login', 'bot.trap:email'])->name('login.store');
     Route::get('/recuperar-contrasena', [PasswordResetLinkController::class, 'create'])->name('password.request');
-    Route::post('/recuperar-contrasena', [PasswordResetLinkController::class, 'store'])->middleware('throttle:5,1')->name('password.email');
+    Route::post('/recuperar-contrasena', [PasswordResetLinkController::class, 'store'])->middleware(['throttle:password-reset', 'bot.trap:email'])->name('password.email');
     Route::get('/restablecer-contrasena/{token}', [NewPasswordController::class, 'create'])->name('password.reset');
     Route::post('/restablecer-contrasena', [NewPasswordController::class, 'store'])->middleware('throttle:5,1')->name('password.store');
 

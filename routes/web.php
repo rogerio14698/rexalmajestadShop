@@ -70,7 +70,7 @@ Route::get('/exposiciones/{slug}', [ExhibitionController::class, 'show'])->name(
 Route::get('/sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
 Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
 Route::get('/contacto', [ContactController::class, 'create'])->name('contact.create');
-Route::post('/contacto', [ContactController::class, 'store'])->middleware('throttle:5,1')->name('contact.store');
+Route::post('/contacto', [ContactController::class, 'store'])->middleware(['throttle:contact', 'bot.trap:message'])->name('contact.store');
 Route::get('/tienda', [ShopController::class, 'index'])->name('shop.index');
 
 // Mail Club: páginas públicas y alta (la gestión de la suscripción está en /cuenta/mail-club).

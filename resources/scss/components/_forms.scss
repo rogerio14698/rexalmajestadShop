@@ -1,3 +1,5 @@
+@use '../abstracts/mixins' as *;
+
 .form-field {
     display: grid;
     gap: 0.45rem;
@@ -10,9 +12,10 @@
 }
 
 .form-field__control {
+    box-sizing: border-box;
     width: 100%;
+    max-width: 100%;
     min-height: 2.875rem;
-    max-height: 10rem;
     padding: 0.75rem 1rem;
     border: 1px solid var(--color-blue-soft);
     border-radius: var(--radius-control);
@@ -36,6 +39,19 @@
 
 .form-field__control:focus-visible {
     outline-offset: 2px;
+}
+
+// El área de texto solo crece en vertical y con tope, para no desbordar la tarjeta.
+textarea.form-field__control {
+    min-height: 7rem;
+    max-height: 20rem;
+    resize: vertical;
+}
+
+// Señuelo anti-bot: fuera de pantalla (no display:none, para que los bots lo sigan rellenando).
+.checkout-form__honeypot,
+.form-field:has(> .checkout-form__honeypot) {
+    @include visually-hidden;
 }
 
 .form-field__error {

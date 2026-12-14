@@ -9,20 +9,17 @@
 --}}
 @props([
     'title' => 'Rexalmajestad | Artista visual',
-    'description' => 'Obra original de Rexalmajestad: óleo, dibujo, grabado, acuarela y cerámica.',
+    'description' => null,
     'canonical' => null,
+    'image' => null,
     'noindex' => false,
 ])
 
 @php
     $privatePage = request()->is('admin*', 'cuenta*', 'carrito', 'checkout*', 'perfil', 'iniciar-sesion', 'registro', 'recuperar-contrasena*', 'restablecer-contrasena*', 'verificar-correo*');
-    $siteSchema = [
-        '@context' => 'https://schema.org',
-        '@type' => 'Person',
-        'name' => 'Rexalmajestad',
-        'url' => route('home'),
-        'sameAs' => ['https://www.instagram.com/rexalmajestad/'],
-    ];
+    $seo = \App\Models\SeoSetting::resolved();
+    $description ??= $seo['description'] ?? 'Obra original de Rexalmajestad: óleo, dibujo, grabado, acuarela y cerámica.';
+    $siteSchema = \App\Models\SeoSetting::personSchema();
 @endphp
 <!doctype html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -30,7 +27,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
-        <x-seo.meta :title="$title" :description="$description" :canonical="$canonical ?? request()->url()" :noindex="$noindex || $privatePage" />
+        <x-seo.meta :title="$title" :description="$description" :canonical="$canonical ?? request()->url()" :image="$image ?? \App\Models\SeoSetting::imageUrl()" :site-name="$seo['profile_name'] ?? 'Rexalmajestad'" :noindex="$noindex || $privatePage" />
         <script type="application/ld+json">{!! json_encode($siteSchema, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) !!}</script>
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

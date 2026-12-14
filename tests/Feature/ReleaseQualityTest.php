@@ -16,6 +16,7 @@ class ReleaseQualityTest extends TestCase
         $this->get(route('contact.create'))->assertOk()->assertSee(route('contact.store'));
 
         $this->post(route('contact.store'), [
+            '_form_token' => $this->formToken(),
             'name' => 'Persona',
             'email' => 'persona@example.test',
             'subject' => 'Consulta',
@@ -25,11 +26,12 @@ class ReleaseQualityTest extends TestCase
         $this->assertDatabaseHas('contact_messages', ['email' => 'persona@example.test']);
 
         $this->post(route('contact.store'), [
+            '_form_token' => $this->formToken(),
             'name' => 'Bot',
             'email' => 'bot@example.test',
             'message' => 'Spam.',
             'website' => 'https://spam.example',
-        ])->assertSessionHasErrors('website');
+        ])->assertSessionHasErrors('message');
         $this->assertSame(1, ContactMessage::query()->count());
     }
 

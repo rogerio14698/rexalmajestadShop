@@ -4,6 +4,7 @@
         @if (session('status'))<p role="status">{{ session('status') }}</p>@endif
         <form method="POST" action="{{ route('login.store') }}" class="checkout-form">
             @csrf
+            <x-bot-trap />
             <x-form-field name="email" label="Correo electrónico" type="email" required autocomplete="username" />
             <x-form-field name="password" label="Contraseña" type="password" required autocomplete="current-password" />
             <label><input type="checkbox" name="remember" value="1"> Mantener la sesión iniciada</label>
