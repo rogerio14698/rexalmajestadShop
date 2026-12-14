@@ -13,6 +13,8 @@ use App\Http\Controllers\ExhibitionController;
 use App\Http\Controllers\InvoicePdfController;
 use App\Http\Controllers\InvoiceReportController;
 use App\Http\Controllers\LegalDocumentController;
+use App\Http\Controllers\MailClub\AccountController as MailClubAccountController;
+use App\Http\Controllers\MailClub\PublicController as MailClubPublicController;
 use App\Http\Controllers\PaypalWebhookController;
 use App\Http\Controllers\PortfolioController;
 use App\Http\Controllers\PrivacyRequestController;
@@ -71,6 +73,14 @@ Route::get('/contacto', [ContactController::class, 'create'])->name('contact.cre
 Route::post('/contacto', [ContactController::class, 'store'])->middleware('throttle:5,1')->name('contact.store');
 Route::get('/tienda', [ShopController::class, 'index'])->name('shop.index');
 
+// Mail Club: páginas públicas y alta (la gestión de la suscripción está en /cuenta/mail-club).
+Route::get('/mail-club', [MailClubPublicController::class, 'index'])->name('mailclub.index');
+Route::get('/mail-club/ediciones', [MailClubPublicController::class, 'archive'])->name('mailclub.archive');
+Route::get('/mail-club/ediciones/{slug}', [MailClubPublicController::class, 'show'])->name('mailclub.edition');
+Route::post('/mail-club/suscribirse', [MailClubAccountController::class, 'subscribe'])
+    ->middleware(['auth', 'verified', 'throttle:10,1'])
+    ->name('mailclub.subscribe');
+
 // Portfolio: la historia de la artista (secciones editables desde el admin).
 Route::get('/portfolio', PortfolioController::class)->name('portfolio');
 
@@ -88,7 +98,8 @@ Route::delete('/carrito/articulos/{item}', [CartController::class, 'remove'])->n
 Route::get('/checkout', [CheckoutController::class, 'show'])->name('checkout.show');
 Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:10,1')->name('checkout.store');
 Route::get('/checkout/completado', [CheckoutController::class, 'success'])->name('checkout.success');
-Route::get('/pagos/paypal/retorno/{number}', [CheckoutController::class, 'capturePaypal'])->name('payments.paypal.return');
+Route::get('/checkout/cancelar/{number}', [CheckoutController::class, 'cancel'])->middleware(['signed', 'throttle:20,1'])->name('checkout.cancel');
+Route::get('/pagos/paypal/retorno/{number}', [CheckoutController::class, 'capturePaypal'])->middleware('throttle:20,1')->name('payments.paypal.return');
 Route::post('/pagos/stripe/webhook', StripeWebhookController::class)->name('payments.stripe.webhook');
 Route::post('/pagos/paypal/webhook', PaypalWebhookController::class)->name('payments.paypal.webhook');
 Route::get('/obras/{category}/{slug}/consulta-envio', [ShippingInquiryController::class, 'create'])
@@ -108,6 +119,16 @@ Route::middleware(['auth', 'verified'])->prefix('cuenta')->name('account.')->gro
     Route::delete('/direcciones/{address}', [AddressController::class, 'destroy'])->name('addresses.destroy');
     Route::get('/datos-personales', [AccountController::class, 'export'])->name('export');
     Route::post('/solicitudes-privacidad', [PrivacyRequestController::class, 'store'])->name('privacy.store');
+
+    Route::prefix('mail-club')->group(function () {
+        Route::get('/', [MailClubAccountController::class, 'summary'])->name('mailclub');
+        Route::get('/direccion', [MailClubAccountController::class, 'address'])->name('mailclub.address');
+        Route::put('/direccion', [MailClubAccountController::class, 'updateAddress'])->name('mailclub.address.update');
+        Route::get('/ediciones', [MailClubAccountController::class, 'editions'])->name('mailclub.editions');
+        Route::get('/contenido/{content}', [MailClubAccountController::class, 'content'])->middleware('throttle:60,1')->name('mailclub.content');
+        Route::post('/portal', [MailClubAccountController::class, 'portal'])->middleware('throttle:10,1')->name('mailclub.portal');
+        Route::post('/reanudar', [MailClubAccountController::class, 'resume'])->middleware('throttle:10,1')->name('mailclub.resume');
+    });
 });
 Route::middleware('auth')->group(function () {
     Route::get('/perfil', [ProfileController::class, 'edit'])->name('profile.edit');

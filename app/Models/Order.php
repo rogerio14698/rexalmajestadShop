@@ -14,6 +14,7 @@ class Order extends Model
     protected $fillable = [
         'number',
         'user_id',
+        'cart_id',
         'shipping_zone_id',
         'email',
         'status',

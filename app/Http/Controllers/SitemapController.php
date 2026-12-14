@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Artwork;
 use App\Models\Category;
 use App\Models\Exhibition;
+use App\Models\MailClubEdition;
 use Illuminate\Http\Response;
 
 class SitemapController extends Controller
@@ -17,7 +18,16 @@ class SitemapController extends Controller
             ['loc' => route('about'), 'lastmod' => now()->toDateString()],
             ['loc' => route('exhibitions.index'), 'lastmod' => now()->toDateString()],
             ['loc' => route('portfolio'), 'lastmod' => now()->toDateString()],
+            ['loc' => route('mailclub.index'), 'lastmod' => now()->toDateString()],
+            ['loc' => route('mailclub.archive'), 'lastmod' => now()->toDateString()],
         ];
+
+        foreach (MailClubEdition::query()->visible()->get(['slug', 'updated_at']) as $edition) {
+            $urls[] = [
+                'loc' => route('mailclub.edition', ['slug' => $edition->slug]),
+                'lastmod' => $edition->updated_at->toDateString(),
+            ];
+        }
 
         foreach (Category::query()->orderBy('position')->get() as $category) {
             $urls[] = [

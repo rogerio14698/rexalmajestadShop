@@ -3,7 +3,8 @@
 return [
     'currency' => strtoupper(env('COMMERCE_CURRENCY', 'EUR')),
     'prices_include_tax' => (bool) env('PRICES_INCLUDE_TAX', true),
-    'stock_reservation_minutes' => 30,
+    // Stripe exige que la sesión Checkout dure al menos 30 min; la reserva debe cubrirla.
+    'stock_reservation_minutes' => max(35, (int) env('STOCK_RESERVATION_MINUTES', 35)),
     'business' => [
         'legal_name' => env('BUSINESS_LEGAL_NAME'),
         'tax_id' => env('BUSINESS_TAX_ID'),

@@ -2,16 +2,25 @@
 
 namespace App\Filament\Resources\Orders;
 
+use App\Enums\OrderStatus;
 use App\Filament\Resources\Orders\Pages\ManageOrders;
 use App\Models\Order;
-use App\Enums\OrderStatus;
+use App\Services\OrderRefundService;
 use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class OrderResource extends Resource
 {
@@ -31,7 +40,7 @@ class OrderResource extends Resource
     {
         return $schema
             ->components([
-                \Filament\Forms\Components\Placeholder::make('number')->label('Número')->content(fn (?Order $record) => $record?->number ?? ''),
+                Placeholder::make('number')->label('Número')->content(fn (?Order $record) => $record?->number ?? ''),
             ]);
     }
 
@@ -48,7 +57,7 @@ class OrderResource extends Resource
                 TextColumn::make('created_at')->label('Fecha')->dateTime('d/m/Y H:i')->sortable(),
             ])
             ->filters([
-                \Filament\Tables\Filters\SelectFilter::make('status')->label('Estado')->options([
+                SelectFilter::make('status')->label('Estado')->options([
                     'pending' => 'Pendiente',
                     'paid' => 'Pagado',
                     'preparing' => 'Preparando',
@@ -63,6 +72,43 @@ class OrderResource extends Resource
                     ->label('Abrir pedido')
                     ->url(fn (Order $record) => route('admin.orders.show', $record))
                     ->openUrlInNewTab(),
+                Action::make('preparing')
+                    ->label('Marcar preparando')
+                    ->visible(fn (Order $record) => $record->status === OrderStatus::Paid)
+                    ->action(fn (Order $record) => $record->update(['status' => OrderStatus::Preparing])),
+                Action::make('ship')
+                    ->label('Marcar enviado')
+                    ->visible(fn (Order $record) => in_array($record->status, [OrderStatus::Paid, OrderStatus::Preparing], true))
+                    ->form([TextInput::make('tracking_number')->label('Nº de seguimiento')->maxLength(255)])
+                    ->action(fn (Order $record, array $data) => $record->update([
+                        'status' => OrderStatus::Shipped,
+                        'tracking_number' => $data['tracking_number'] ?? null,
+                    ])),
+                Action::make('delivered')
+                    ->label('Marcar entregado')
+                    ->visible(fn (Order $record) => $record->status === OrderStatus::Shipped)
+                    ->action(fn (Order $record) => $record->update(['status' => OrderStatus::Delivered])),
+                Action::make('refund')
+                    ->label('Reembolsar')
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->modalDescription('Se devolverá el importe completo al cliente a través del proveedor de pago. Esta acción no se puede deshacer.')
+                    ->visible(fn (Order $record) => in_array($record->status, [OrderStatus::Paid, OrderStatus::Preparing, OrderStatus::Shipped, OrderStatus::Delivered], true))
+                    ->form([
+                        Toggle::make('restock')->label('Devolver la obra al stock')->default(true),
+                        Textarea::make('reason')->label('Motivo (consta en la factura rectificativa)')->required()->maxLength(255),
+                    ])
+                    ->action(function (Order $record, array $data) {
+                        try {
+                            app(OrderRefundService::class)->refund($record, (bool) $data['restock'], $data['reason']);
+                            Notification::make()->title('Pedido reembolsado')->success()->send();
+                        } catch (ValidationException $exception) {
+                            Notification::make()->title(collect($exception->errors())->flatten()->first())->danger()->send();
+                        } catch (Throwable $exception) {
+                            report($exception);
+                            Notification::make()->title('El proveedor no pudo procesar el reembolso')->body('Revisa el panel de Stripe/PayPal y los logs.')->danger()->send();
+                        }
+                    }),
             ]);
     }
 

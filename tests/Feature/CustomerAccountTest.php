@@ -4,9 +4,13 @@ namespace Tests\Feature;
 
 use App\Models\Address;
 use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
 class CustomerAccountTest extends TestCase
@@ -35,6 +39,48 @@ class CustomerAccountTest extends TestCase
         $user = User::query()->where('email', 'cliente@example.test')->firstOrFail();
         Notification::assertSentTo($user, VerifyEmail::class);
         $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_the_database_seeder_refuses_to_run_in_production(): void
+    {
+        $this->app->detectEnvironment(fn () => 'production');
+
+        $this->expectException(\RuntimeException::class);
+        (new DatabaseSeeder)->run();
+    }
+
+    public function test_verification_email_is_in_spanish_with_a_signed_link(): void
+    {
+        $user = User::factory()->unverified()->create(['name' => 'Ana']);
+
+        $mail = (new VerifyEmail)->toMail($user);
+
+        $this->assertStringContainsString('Verifica tu correo', $mail->subject);
+        $this->assertSame('Verificar mi correo', $mail->actionText);
+        $this->assertStringContainsString('/verificar-correo/'.$user->getKey().'/', $mail->actionUrl);
+        $this->assertStringContainsString('signature=', $mail->actionUrl);
+    }
+
+    public function test_registration_survives_a_smtp_failure_and_tells_the_user_to_resend(): void
+    {
+        Event::listen(Registered::class, fn () => throw new TransportException('SMTP caído'), true);
+
+        $this->post(route('register.store'), [
+            'name' => 'Cliente', 'email' => 'smtp-caido@example.test',
+            'password' => 'FuertePassword123', 'password_confirmation' => 'FuertePassword123',
+        ])->assertRedirect(route('verification.notice'))
+            ->assertSessionHas('status', fn ($status) => str_contains($status, 'no hemos podido enviar'));
+
+        $this->assertDatabaseHas('users', ['email' => 'smtp-caido@example.test']);
+    }
+
+    public function test_resending_the_verification_email_reports_smtp_failures_without_a_500(): void
+    {
+        $user = User::factory()->unverified()->create();
+        $mock = \Mockery::mock($user)->makePartial();
+        $mock->shouldReceive('sendEmailVerificationNotification')->andThrow(new TransportException('SMTP caído'));
+
+        $this->actingAs($mock)->post(route('verification.send'))->assertSessionHasErrors('email');
     }
 
     public function test_unverified_users_cannot_access_account_and_verified_users_can_export_data(): void

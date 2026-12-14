@@ -1,19 +1,49 @@
-{{-- Pie de página del sitio. --}}
+{{-- Pie de página. Orden y visibilidad: admin > Contenido > Enlaces del pie. --}}
 @php
     $socialLinks = \App\Models\SocialLink::query()->active()->get();
-    $legalDocuments = \App\Models\LegalDocument::query()->published()->orderBy('id')->get();
+    $legalDocuments = \App\Models\LegalDocument::query()->published()->orderBy('id')->get()->keyBy(fn ($document) => 'footer:legal:'.$document->id);
+    $rows = \Illuminate\Support\Facades\Schema::hasColumn('navigation_links', 'placement')
+        ? \App\Models\NavigationLink::query()->inFooter()->get()->keyBy('key')
+        : collect();
+
+    // Un enlace fijo o legal sin fila se muestra por defecto y al final.
+    $entries = $rows->filter(fn ($link) => ! $link->isLegalDocument() || $legalDocuments->has($link->key));
+    foreach (array_merge(\App\Models\NavigationLink::FOOTER_BUILT_IN, $legalDocuments->keys()->all()) as $missing) {
+        if (! $entries->has($missing)) {
+            $entries->put($missing, new \App\Models\NavigationLink(['key' => $missing, 'sort_order' => 999, 'is_active' => true]));
+        }
+    }
+    $entries = $entries->where('is_active', true)->sortBy([['sort_order', 'asc'], ['id', 'asc']]);
 @endphp
 <footer class="site-footer">
     <nav aria-label="Navegación del pie">
-        <a href="{{ route('shop.index') }}">Tienda</a>
-        <a href="{{ route('portfolio') }}">Bio</a>
-        <a href="{{ route('exhibitions.index') }}">Exposiciones</a>
-        <a href="{{ route('contact.create') }}">Contacto</a>
-        @if ($legalDocuments->isNotEmpty())
-            @foreach ($legalDocuments as $doc)
-                <a href="{{ route('legal.page', ['slug' => $doc->slug]) }}">{{ $doc->title }}</a>
-            @endforeach
-        @else
+        @foreach ($entries as $entry)
+            @php
+                $key = $entry->key;
+            @endphp
+            @if ($key === 'footer:shop')
+                <a href="{{ route('shop.index') }}">{{ $entry->label ?: 'Tienda' }}</a>
+            @endif
+            @if ($key === 'footer:bio')
+                <a href="{{ route('portfolio') }}">{{ $entry->label ?: 'Bio' }}</a>
+            @endif
+            @if ($key === 'footer:exhibitions')
+                <a href="{{ route('exhibitions.index') }}">{{ $entry->label ?: 'Exposiciones' }}</a>
+            @endif
+            @if ($key === 'footer:contact')
+                <a href="{{ route('contact.create') }}">{{ $entry->label ?: 'Contacto' }}</a>
+            @endif
+            @if ($entry->isLegalDocument())
+                @php
+                    $document = $legalDocuments->get($key);
+                @endphp
+                <a href="{{ route('legal.page', ['slug' => $document->slug]) }}">{{ $document->title }}</a>
+            @endif
+            @if (! $entry->isManaged())
+                <a href="{{ $entry->resolvedUrl() }}">{{ $entry->label }}</a>
+            @endif
+        @endforeach
+        @if ($legalDocuments->isEmpty())
             <a href="{{ route('legal.page', ['slug' => 'aviso-legal']) }}">Aviso Legal</a>
             <a href="{{ route('legal.page', ['slug' => 'privacidad']) }}">Política de Privacidad</a>
             <a href="{{ route('legal.page', ['slug' => 'cookies']) }}">Cookies</a>

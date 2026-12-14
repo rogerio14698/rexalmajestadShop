@@ -1,0 +1,477 @@
+@use '../abstracts/mixins' as *;
+
+// Mail Club: «la página es el objeto». La portada es un sobre de correo aéreo con su sello
+// de precio; las secciones son más papelería: postales, un billete con muesca, talones
+// perforados y carpetas con pestaña. Solo tintas del sistema: papel, cobalto y tinta.
+
+.mailclub {
+    @include page-gutter;
+
+    display: grid;
+    gap: clamp(3rem, 7vw, 6rem);
+    width: min(100%, 76rem);
+    margin-inline: auto;
+    padding-block: clamp(5.5rem, 10vw, 8rem) var(--space-16);
+
+    h1,
+    h2,
+    h3 {
+        font-family: var(--font-editorial);
+        line-height: 1.1;
+        color: var(--color-ink);
+    }
+
+    h2 {
+        font-size: var(--text-step-2);
+        margin-block-end: var(--space-3);
+        color: var(--color-cobalt);
+    }
+
+    h3 {
+        font-size: var(--text-step-1);
+    }
+}
+
+.mailclub__notice {
+    padding: var(--space-2) var(--space-3);
+    background: var(--color-blue-soft);
+    color: var(--color-cobalt-deep);
+    border-radius: var(--radius-control);
+
+    &--error {
+        background: var(--color-bone);
+        color: var(--color-error);
+        font-weight: 600;
+    }
+}
+
+// ——— Portada: el sobre sobre un fondo de cobalto ———
+
+.mailclub-hero {
+    display: grid;
+    gap: var(--space-4);
+    align-items: center;
+    padding: clamp(1.25rem, 4vw, 3.5rem);
+    background: var(--color-cobalt-deep);
+    border-radius: var(--radius-control);
+
+    @media (min-width: 60rem) {
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    }
+}
+
+.mailclub-envelope {
+    position: relative;
+    display: grid;
+    gap: var(--space-3);
+    padding: clamp(2rem, 5vw, 4rem) clamp(1.25rem, 4vw, 3.5rem);
+    background: var(--color-paper);
+    color: var(--color-ink);
+
+    // Marco de correo aéreo: franjas diagonales de cobalto y azul suave.
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        padding: 0.75rem;
+        background: repeating-linear-gradient(135deg, var(--color-cobalt) 0 1.1rem, var(--color-paper) 1.1rem 1.6rem, var(--color-blue-soft) 1.6rem 2.7rem, var(--color-paper) 2.7rem 3.2rem);
+        mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+        -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+        pointer-events: none;
+    }
+
+    h1 {
+        font-size: var(--text-step-4);
+        letter-spacing: -0.02em;
+        color: var(--color-cobalt);
+        max-width: 12ch;
+    }
+
+    &__kicker {
+        font-size: var(--text-step--1);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--color-muted-ink);
+    }
+
+    &__tagline {
+        font-family: var(--font-editorial);
+        font-size: var(--text-step-1);
+        font-style: italic;
+    }
+
+    &__intro {
+        max-width: 38rem;
+        font-size: var(--text-step-0);
+        color: var(--color-muted-ink);
+    }
+
+    &__postmark {
+        font-size: var(--text-step--1);
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--color-muted-ink);
+        opacity: 0.7;
+    }
+
+    // Sello de precio: relleno con borde de puntos redondos, como un sello perforado.
+    &__stamp {
+        position: absolute;
+        inset-block-start: clamp(1.5rem, 3vw, 2.25rem);
+        inset-inline-end: clamp(1.5rem, 3vw, 2.25rem);
+        display: grid;
+        place-items: center;
+        min-width: 6.5rem;
+        padding: 0.9rem 0.75rem;
+        background: var(--color-cobalt);
+        color: var(--color-paper);
+        border: 6px dotted var(--color-paper);
+        outline: 2px solid var(--color-cobalt);
+        font-family: var(--font-editorial);
+        font-size: var(--text-step-0);
+        font-weight: 600;
+        text-align: center;
+        transform: rotate(4deg);
+
+        @media (max-width: 40rem) {
+            position: static;
+            justify-self: start;
+            transform: none;
+        }
+    }
+}
+
+.mailclub-hero__plate,
+.mailclub-plate {
+    margin: 0;
+    background: var(--color-paper);
+    padding: clamp(0.5rem, 1.5vw, 0.9rem);
+    transform: rotate(-1.5deg);
+    box-shadow: var(--shadow-overlay);
+
+    img {
+        display: block;
+        width: 100%;
+        height: auto;
+        max-height: 34rem;
+        object-fit: cover;
+    }
+}
+
+.mailclub-plate {
+    justify-self: center;
+    max-width: 44rem;
+}
+
+.mailclub-cta {
+    margin-block-start: var(--space-2);
+
+    form {
+        display: inline-block;
+    }
+
+    &__closed {
+        font-weight: 600;
+        color: var(--color-muted-ink);
+    }
+}
+
+// ——— ¿Qué incluye? Postales colocadas sobre la mesa ———
+
+.mailclub-postcards {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+}
+
+.mailclub-postcard {
+    display: grid;
+    align-content: start;
+    gap: var(--space-1);
+    padding: var(--space-3);
+    aspect-ratio: 5 / 7;
+    background: var(--color-bone);
+    color: var(--color-ink);
+
+    &:nth-child(odd) {
+        transform: rotate(-0.8deg);
+    }
+
+    &:nth-child(even) {
+        transform: rotate(0.8deg);
+    }
+
+    img {
+        width: 100%;
+        height: 45%;
+        object-fit: cover;
+    }
+
+    p {
+        color: var(--color-muted-ink);
+        font-size: var(--text-step--1);
+    }
+
+    @media (max-width: 40rem) {
+        aspect-ratio: auto;
+        transform: none;
+    }
+}
+
+// ——— Edición actual: billete con muesca ———
+
+.mailclub-ticket {
+    display: grid;
+    background: var(--color-bone);
+    clip-path: polygon(0 0, 100% 0, 100% 42%, calc(100% - 0.9rem) 50%, 100% 58%, 100% 100%, 0 100%, 0 58%, 0.9rem 50%, 0 42%);
+
+    @media (min-width: 52rem) {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    }
+
+    &__cover {
+        width: 100%;
+        height: 100%;
+        min-height: 16rem;
+        object-fit: cover;
+    }
+
+    &__body {
+        display: grid;
+        gap: var(--space-2);
+        align-content: center;
+        padding: clamp(1.5rem, 4vw, 3rem);
+    }
+
+    &__period {
+        font-size: var(--text-step--1);
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--color-cobalt);
+        font-weight: 600;
+    }
+
+    &__ship {
+        font-weight: 600;
+    }
+
+    &__actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-3);
+    }
+}
+
+.mailclub-empty {
+    padding: var(--space-4);
+    background: var(--color-bone);
+    color: var(--color-muted-ink);
+}
+
+// ——— Cómo funciona: talones con perforación de puntos ———
+
+.mailclub-stubs {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-4);
+    padding: 0;
+    list-style: none;
+
+    li {
+        position: relative;
+        display: flex;
+        gap: var(--space-2);
+        align-items: baseline;
+        padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+        background: var(--color-bone);
+        border-inline-start: 6px dotted var(--color-cobalt);
+    }
+
+    span {
+        font-family: var(--font-editorial);
+        font-size: var(--text-step-2);
+        color: var(--color-cobalt);
+        line-height: 1;
+    }
+}
+
+.mailclub-facts {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-3);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+
+    div {
+        padding: var(--space-2) var(--space-3);
+        background: var(--color-bone);
+    }
+
+    dt {
+        font-size: var(--text-step--1);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--color-muted-ink);
+    }
+
+    dd {
+        margin: 0;
+        font-weight: 600;
+    }
+}
+
+.mailclub-prose {
+    max-width: 44rem;
+    color: var(--color-muted-ink);
+    font-size: var(--text-step-0);
+    margin-block-end: var(--space-2);
+}
+
+.mailclub-list {
+    display: grid;
+    gap: 0.4rem;
+    margin: 0;
+    padding-inline-start: 1.1rem;
+}
+
+// ——— Preguntas frecuentes: carta plegada ———
+
+.mailclub-faq {
+    display: grid;
+    gap: var(--space-1);
+
+    details {
+        padding: var(--space-2) var(--space-3);
+        background: var(--color-bone);
+    }
+
+    summary {
+        cursor: pointer;
+        font-weight: 600;
+        list-style: none;
+
+        &::-webkit-details-marker {
+            display: none;
+        }
+
+        &:focus-visible {
+            @include focus-ring;
+        }
+    }
+
+    details[open] summary {
+        color: var(--color-cobalt);
+        margin-block-end: var(--space-1);
+    }
+}
+
+.mailclub-section--cta {
+    justify-items: start;
+    padding: clamp(2rem, 5vw, 4rem);
+    background: var(--color-blue-soft);
+}
+
+.mailclub-recent {
+    margin: 0;
+    padding-inline-start: 1.1rem;
+}
+
+// ——— Archivo: pila de carpetas con pestaña ———
+
+.mailclub-subhero {
+    display: grid;
+    gap: var(--space-2);
+    max-width: 44rem;
+
+    h1 {
+        font-size: var(--text-step-3);
+        color: var(--color-cobalt);
+    }
+}
+
+.mailclub-folders {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+}
+
+.mailclub-folder a {
+    position: relative;
+    display: grid;
+    gap: 0.25rem;
+    height: 100%;
+    padding: var(--space-4) var(--space-3) var(--space-3);
+    background: var(--color-bone);
+    color: var(--color-ink);
+    text-decoration: none;
+    clip-path: polygon(0 1.6rem, 0 100%, 100% 100%, 100% 0.6rem, 40% 0.6rem, 36% 0, 0 0);
+    transition: background-color 160ms ease;
+
+    &:hover,
+    &:focus-visible {
+        background: var(--color-blue-soft);
+    }
+
+    &:focus-visible {
+        @include focus-ring;
+    }
+
+    img {
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        object-fit: cover;
+    }
+}
+
+.mailclub-folder__tab {
+    font-size: var(--text-step--1);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-cobalt);
+    font-weight: 600;
+}
+
+.mailclub-folder__period {
+    color: var(--color-muted-ink);
+}
+
+.mailclub-folder__title {
+    font-family: var(--font-editorial);
+    font-size: var(--text-step-1);
+}
+
+.mailclub-gallery {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        aspect-ratio: 4 / 5;
+    }
+}
+
+// ——— Cuenta ———
+
+.mailclub-account {
+    .mailclub-shipment {
+        display: grid;
+        gap: var(--space-2);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mailclub-postcard {
+        transform: none;
+    }
+}

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Artworks\Schemas;
 
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -73,6 +74,10 @@ class ArtworkForm
                 Toggle::make('is_for_sale')->label('A la venta'),
                 Toggle::make('is_sold')->label('Vendida'),
                 Toggle::make('ask_shipping')->label('Consultar envío'),
+                DateTimePicker::make('published_at')
+                    ->label('Publicada desde')
+                    ->default(now())
+                    ->helperText('Déjala vacía para mantener la obra como borrador (no visible en la web).'),
                 FileUpload::make('uploaded_images')
                     ->label('Fotografías de la obra')
                     ->disk('public')

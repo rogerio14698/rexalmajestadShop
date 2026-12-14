@@ -1,0 +1,93 @@
+@use '../abstracts/mixins' as *;
+
+// Textos legales: lectura cómoda de documentos largos (editor enriquecido del admin).
+
+.legal-page {
+    width: min(100%, 52rem);
+    margin-inline: auto;
+
+    h1 {
+        font-family: var(--font-editorial);
+        font-size: var(--text-step-3);
+        line-height: 1.1;
+        color: var(--color-cobalt);
+        margin-block-end: var(--space-2);
+    }
+}
+
+.legal-document {
+    display: block;
+    color: var(--color-ink);
+    font-size: var(--text-step-0);
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+
+    > * + * {
+        margin-block-start: var(--space-2);
+    }
+
+    h2,
+    h3 {
+        font-family: var(--font-editorial);
+        line-height: 1.2;
+        color: var(--color-ink);
+    }
+
+    h2 {
+        margin-block: var(--space-6) var(--space-2);
+        padding-block-end: var(--space-1);
+        font-size: var(--text-step-2);
+        color: var(--color-cobalt);
+        border-block-end: 2px solid var(--color-blue-soft);
+    }
+
+    h3 {
+        margin-block: var(--space-4) var(--space-1);
+        font-size: var(--text-step-1);
+    }
+
+    p {
+        max-width: 68ch;
+        color: var(--color-muted-ink);
+    }
+
+    strong {
+        color: var(--color-ink);
+        font-weight: 600;
+    }
+
+    a {
+        color: var(--color-cobalt);
+        text-underline-offset: 0.2em;
+
+        &:hover {
+            color: var(--color-cobalt-deep);
+        }
+
+        &:focus-visible {
+            @include focus-ring;
+        }
+    }
+
+    ul,
+    ol {
+        display: grid;
+        gap: 0.4rem;
+        max-width: 68ch;
+        padding-inline-start: 1.4rem;
+        color: var(--color-muted-ink);
+    }
+
+    li::marker {
+        color: var(--color-cobalt);
+    }
+
+    blockquote {
+        margin-inline: 0;
+        padding: var(--space-2) var(--space-3);
+        background: var(--color-bone);
+        border-inline-start: 4px solid var(--color-cobalt);
+        font-family: var(--font-editorial);
+        font-size: var(--text-step-1);
+    }
+}

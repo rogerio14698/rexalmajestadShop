@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Enums\OrderStatus;
-use App\Exceptions\CommerceConfigurationException;
 use App\Models\Artwork;
 use App\Models\Cart;
 use App\Models\Order;
@@ -30,6 +29,15 @@ class CheckoutService
             if ($cartItems->isEmpty()) {
                 throw ValidationException::withMessages(['cart' => 'El carrito está vacío.']);
             }
+
+            // Un reintento de pago no debe quedar bloqueado por la reserva del intento anterior.
+            Order::query()
+                ->where('cart_id', $cart->getKey())
+                ->where('status', OrderStatus::Pending)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->each(fn (Order $previous) => $this->releasePending($previous));
 
             $country = strtoupper($customer['shipping_country']);
             $region = strtoupper($customer['shipping_region']);
@@ -80,9 +88,10 @@ class CheckoutService
                 $shippingTaxRate,
                 $priceIncludesTax,
             );
-            $reservationExpiry = now()->addMinutes(30);
+            $reservationExpiry = now()->addMinutes((int) config('commerce.stock_reservation_minutes'));
             $order = Order::query()->create([
                 'user_id' => $userId,
+                'cart_id' => $cart->getKey(),
                 'shipping_zone_id' => $shippingQuote['zone']->getKey(),
                 'email' => $customer['email'],
                 'status' => OrderStatus::Pending,
@@ -142,13 +151,18 @@ class CheckoutService
         DB::transaction(function () use ($order) {
             $lockedOrder = Order::query()->lockForUpdate()->findOrFail($order->getKey());
 
-            if ($lockedOrder->status !== OrderStatus::Pending) {
-                return;
-            }
-
-            $lockedOrder->reservations()->whereNull('released_at')->update(['released_at' => now()]);
-            $lockedOrder->update(['status' => OrderStatus::Cancelled]);
+            $this->releasePending($lockedOrder);
         });
+    }
+
+    private function releasePending(Order $order): void
+    {
+        if ($order->status !== OrderStatus::Pending) {
+            return;
+        }
+
+        $order->reservations()->whereNull('released_at')->whereNull('consumed_at')->update(['released_at' => now()]);
+        $order->update(['status' => OrderStatus::Cancelled]);
     }
 
     public function recordShippingInquiry(Artwork $artwork, array $details): ShippingInquiry

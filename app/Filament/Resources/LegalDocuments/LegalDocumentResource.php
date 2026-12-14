@@ -6,8 +6,8 @@ use App\Filament\Resources\LegalDocuments\Pages\ManageLegalDocuments;
 use App\Models\LegalDocument;
 use BackedEnum;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Actions\EditAction;
 use Filament\Resources\Resource;
@@ -42,7 +42,14 @@ class LegalDocumentResource extends Resource
                     'envios' => 'Envíos',
                 ])->required()->unique(ignoreRecord: true),
                 TextInput::make('title')->label('Título')->required()->maxLength(255),
-                Textarea::make('body')->label('Texto revisado')->rows(20)->required()->columnSpanFull(),
+                RichEditor::make('body')->label('Texto revisado')->required()->columnSpanFull()
+                    ->toolbarButtons([
+                        ['bold', 'italic', 'underline', 'link'],
+                        ['h2', 'h3'],
+                        ['blockquote', 'bulletList', 'orderedList'],
+                        ['undo', 'redo'],
+                    ])
+                    ->helperText('Usa «Título 2» para los apartados y «Título 3» para los subapartados. Los textos antiguos en texto plano se siguen mostrando correctamente.'),
             ]);
     }
 

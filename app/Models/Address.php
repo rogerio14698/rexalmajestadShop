@@ -17,6 +17,7 @@ class Address extends Model
         'region_code',
         'postal_code',
         'country_code',
+        'phone',
         'tax_id',
         'is_default',
     ];

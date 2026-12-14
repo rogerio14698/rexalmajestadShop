@@ -8,6 +8,7 @@ use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\URL;
 use RuntimeException;
 
 class PaypalOrdersService
@@ -32,13 +33,13 @@ class PaypalOrdersService
                 'brand_name' => config('app.name'),
                 'user_action' => 'PAY_NOW',
                 'return_url' => route('payments.paypal.return', ['number' => $order->number]),
-                'cancel_url' => route('checkout.show'),
+                'cancel_url' => URL::signedRoute('checkout.cancel', ['number' => $order->number]),
             ],
         ])->throw()->json();
     }
 
     /**
-     * Capturing does not mark the local order paid; the verified webhook does.
+     * Captura verificada contra la API de PayPal; el pedido se confirma después con OrderPaymentProcessor.
      *
      * @return array<string, mixed>
      *
@@ -55,8 +56,13 @@ class PaypalOrdersService
         $capturedCents = (int) round(((float) data_get($capture, 'amount.value', '0')) * 100);
 
         if (data_get($capture, 'status') !== 'COMPLETED'
+            || data_get($response, 'purchase_units.0.invoice_id', $order->number) !== $order->number
             || data_get($capture, 'amount.currency_code') !== $order->currency
             || $capturedCents !== $order->total_cents) {
+            if (is_string($captureId = data_get($capture, 'id')) && data_get($capture, 'status') === 'COMPLETED') {
+                $this->refundCapture($captureId, 'mismatch-'.$order->number);
+            }
+
             throw new RuntimeException('PayPal devolvió un importe o estado de captura inesperado.');
         }
 
@@ -73,6 +79,14 @@ class PaypalOrdersService
         );
 
         return $response;
+    }
+
+    public static function captureIdFrom(?array $payload): ?string
+    {
+        $id = data_get($payload, 'purchase_units.0.payments.captures.0.id')
+            ?? data_get($payload, 'resource.id');
+
+        return is_string($id) && $id !== '' ? $id : null;
     }
 
     public function refundCapture(string $captureId, string $eventId): array

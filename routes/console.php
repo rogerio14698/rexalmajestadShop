@@ -6,13 +6,34 @@ use App\Models\Order;
 use App\Models\User;
 use App\Services\InvoiceService;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schedule;
+
+Artisan::command('mail:test {to?}', function (?string $to = null) {
+    $to ??= config('mail.from.address');
+
+    try {
+        Mail::raw('Prueba de envío de '.config('app.name').'. Si lees esto, el SMTP funciona.', fn ($message) => $message->to($to)->subject('Prueba SMTP '.config('app.name')));
+    } catch (Throwable $exception) {
+        $this->error(get_class($exception).': '.$exception->getMessage());
+
+        return self::FAILURE;
+    }
+
+    $this->info("Mensaje entregado al servidor SMTP para {$to}. Revisa bandeja de entrada y spam.");
+
+    return self::SUCCESS;
+})->purpose('Envía un correo de prueba para comprobar la configuración SMTP');
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
 Schedule::job(new ReleaseExpiredStockReservations)->everyMinute();
+Schedule::command('invoices:issue-pending')
+    ->hourly()
+    ->withoutOverlapping()
+    ->when(fn () => app(InvoiceService::class)->issuerConfigured());
 
 Artisan::command('invoices:issue-pending', function (InvoiceService $invoiceService) {
     if (! $invoiceService->issuerConfigured()) {

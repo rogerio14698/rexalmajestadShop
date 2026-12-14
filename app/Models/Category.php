@@ -19,6 +19,13 @@ class Category extends Model
         'position',
     ];
 
+    protected static function booted(): void
+    {
+        $sync = fn () => NavigationLink::syncCategories();
+        static::saved($sync);
+        static::deleted($sync);
+    }
+
     protected function casts(): array
     {
         return [

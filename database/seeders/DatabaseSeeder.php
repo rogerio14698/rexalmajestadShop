@@ -16,21 +16,17 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        // updateOrCreate sobre cuentas reales con contraseñas por defecto: nunca en producción.
+        if (app()->isProduction()) {
+            throw new \RuntimeException('DatabaseSeeder no se puede ejecutar en producción: restablecería las contraseñas del administrador. Usa seeders concretos (p. ej. --class=MailClubSeeder).');
+        }
+
         User::query()->updateOrCreate(
             ['email' => 'rexalmajestad@gmail.com'],
             [
                 'name' => 'Rexalmajestad',
-                'password' => Hash::make(env('SEED_ADMIN_PASSWORD', 'password')),
+                'password' => Hash::make(env('SEED_ADMIN_PASSWORD')),
                 'role' => 'admin',
-                'email_verified_at' => now(),
-            ],
-        );
-
-        User::query()->updateOrCreate(
-            ['email' => 'test@example.com'],
-            [
-                'name' => 'Cliente de prueba',
-                'password' => Hash::make(env('SEED_CUSTOMER_PASSWORD', 'password')),
                 'email_verified_at' => now(),
             ],
         );

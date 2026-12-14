@@ -24,12 +24,28 @@ class SecurityHeaders
         return $response;
     }
 
+    private function appOrigin(): ?string
+    {
+        $parts = parse_url((string) config('app.url'));
+
+        if (! isset($parts['scheme'], $parts['host']) || ! in_array($parts['scheme'], ['http', 'https'], true)) {
+            return null;
+        }
+
+        return $parts['scheme'].'://'.$parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : '');
+    }
+
     private function contentSecurityPolicy(): string
     {
         $scriptSrc = "'self' 'unsafe-inline' 'unsafe-eval'";
         $styleSrc = "'self' 'unsafe-inline' https://fonts.googleapis.com";
         $fontSrc = "'self' https://fonts.gstatic.com data:";
         $imgSrc = "'self' data: https:";
+
+        // Imágenes subidas desde el panel: su URL usa APP_URL, que puede diferir del host actual (p. ej. admin.localhost en local).
+        if ($appOrigin = $this->appOrigin()) {
+            $imgSrc .= " {$appOrigin}";
+        }
         $connectSrc = "'self'";
 
         // En local, con `npm run dev` activo, hay que permitir el dev server de Vite (HMR).
@@ -47,7 +63,7 @@ class SecurityHeaders
         }
 
         return "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; "
-            . 'form-action \'self\' https://checkout.stripe.com https://www.paypal.com https://www.sandbox.paypal.com; '
-            . "img-src {$imgSrc}; style-src {$styleSrc}; font-src {$fontSrc}; script-src {$scriptSrc}; connect-src {$connectSrc};";
+            .'form-action \'self\' https://checkout.stripe.com https://billing.stripe.com https://www.paypal.com https://www.sandbox.paypal.com; '
+            ."img-src {$imgSrc}; style-src {$styleSrc}; font-src {$fontSrc}; script-src {$scriptSrc}; connect-src {$connectSrc};";
     }
 }

@@ -30,3 +30,4 @@ Homestead.yaml
 Thumbs.db
 README.md
 phpunit.xml
+/no_tocar.json

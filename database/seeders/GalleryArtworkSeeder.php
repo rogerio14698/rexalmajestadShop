@@ -9,20 +9,37 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
 /**
- * Crea las galerías temáticas y sus obras usando las fotografías reales
- * de la carpeta «Rexalmajestad web/Rexalmajestad web».
+ * Crea una galería temática con una obra de ejemplo (ver SEED_ARTWORKS). Las obras
+ * comparten una única imagen de prueba generada al vuelo (no se importan fotografías reales).
  */
 class GalleryArtworkSeeder extends Seeder
 {
+    /** Número de obras de ejemplo a crear (sube el valor para sembrar el catálogo completo de galleries()). */
+    private const SEED_ARTWORKS = 1;
+
     public function run(): void
     {
-        ini_set('memory_limit', '1024M');
+        ini_set('memory_limit', '512M');
 
-        $sourceDir = base_path('Rexalmajestad web'.DIRECTORY_SEPARATOR.'Rexalmajestad web');
+        $testImage = $this->createTestImage();
 
+        try {
+            $this->seedGalleries($testImage);
+        } finally {
+            @unlink($testImage);
+        }
+    }
+
+    private function seedGalleries(string $testImage): void
+    {
         $categoryIds = Category::query()->pluck('id', 'slug');
+        $remaining = self::SEED_ARTWORKS;
 
         foreach ($this->galleries() as $galleryData) {
+            if ($remaining <= 0) {
+                break;
+            }
+
             $gallery = Gallery::query()->updateOrCreate(
                 ['slug' => Str::slug($galleryData['name'])],
                 [
@@ -32,7 +49,8 @@ class GalleryArtworkSeeder extends Seeder
                 ],
             );
 
-            foreach ($galleryData['artworks'] as $data) {
+            foreach (array_slice($galleryData['artworks'], 0, $remaining) as $data) {
+                $remaining--;
                 $slug = Str::slug($data['title']);
 
                 $artwork = Artwork::query()->updateOrCreate(
@@ -61,69 +79,60 @@ class GalleryArtworkSeeder extends Seeder
                     ],
                 );
 
-                $this->attachImage($artwork, $sourceDir, $data['file']);
+                $this->attachImage($artwork, $testImage);
             }
         }
     }
 
-    private function attachImage(Artwork $artwork, string $sourceDir, string $file): void
+    private function attachImage(Artwork $artwork, string $testImage): void
     {
         if ($artwork->getMedia('artwork')->isNotEmpty()) {
             return;
         }
 
-        $path = $this->resolvePath($sourceDir, $file);
-
-        if ($path === null) {
-            $this->command?->warn("Imagen no encontrada: {$file}");
-
-            return;
-        }
-
         try {
-            $artwork->addMedia($path)
+            $artwork->addMedia($testImage)
                 ->preservingOriginal()
+                ->usingName('Imagen de prueba')
+                ->usingFileName('imagen-de-prueba.jpg')
                 ->withCustomProperties(['alt' => $artwork->getTranslation('title', 'es').', obra de Rexalmajestad'])
                 ->toMediaCollection('artwork');
         } catch (\Throwable $exception) {
-            $this->command?->warn("No se pudo importar {$file}: {$exception->getMessage()}");
+            $this->command?->warn("No se pudo adjuntar la imagen de prueba a «{$artwork->slug}»: {$exception->getMessage()}");
         }
     }
 
     /**
-     * Localiza el archivo aunque su nombre use otra normalización Unicode
-     * (p. ej. acentos NFD de archivos copiados desde macOS).
+     * Genera una única imagen de prueba (JPEG 1200×1500, gradiente neutro con rótulo)
+     * en un archivo temporal y devuelve su ruta.
      */
-    private function resolvePath(string $sourceDir, string $file): ?string
+    private function createTestImage(): string
     {
-        if (! is_dir($sourceDir)) {
-            return null;
+        $width = 1200;
+        $height = 1500;
+        $image = imagecreatetruecolor($width, $height);
+
+        for ($y = 0; $y < $height; $y++) {
+            $ratio = $y / $height;
+            $color = imagecolorallocate($image, (int) (244 - 40 * $ratio), (int) (239 - 45 * $ratio), (int) (230 - 20 * $ratio));
+            imageline($image, 0, $y, $width, $y, $color);
         }
 
-        $path = $sourceDir.DIRECTORY_SEPARATOR.$file;
+        $ink = imagecolorallocate($image, 31, 42, 158);
+        imagerectangle($image, 60, 60, $width - 60, $height - 60, $ink);
+        imagerectangle($image, 64, 64, $width - 64, $height - 64, $ink);
+        imageline($image, 60, 60, $width - 60, $height - 60, $ink);
+        imageline($image, $width - 60, 60, 60, $height - 60, $ink);
 
-        if (is_file($path)) {
-            return $path;
-        }
+        $label = 'IMAGEN DE PRUEBA';
+        $font = 5;
+        imagestring($image, $font, (int) (($width - imagefontwidth($font) * strlen($label)) / 2), (int) ($height / 2) - 8, $label, $ink);
 
-        $wanted = $this->normalizeName($file);
+        $path = tempnam(sys_get_temp_dir(), 'seed-test-').'.jpg';
+        imagejpeg($image, $path, 85);
+        imagedestroy($image);
 
-        foreach (scandir($sourceDir) ?: [] as $candidate) {
-            if ($this->normalizeName($candidate) === $wanted) {
-                return $sourceDir.DIRECTORY_SEPARATOR.$candidate;
-            }
-        }
-
-        return null;
-    }
-
-    private function normalizeName(string $name): string
-    {
-        $name = mb_strtolower($name, 'UTF-8');
-        // Elimina marcas diacríticas combinantes (forma NFD) y sustituye vocales acentuadas (forma NFC).
-        $name = preg_replace('/[\x{0300}-\x{036f}]/u', '', $name) ?? $name;
-
-        return strtr($name, ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n']);
+        return $path;
     }
 
     /**

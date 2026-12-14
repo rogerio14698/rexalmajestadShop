@@ -50,8 +50,8 @@ class ReleaseQualityTest extends TestCase
         $this->get(route('legal.page', ['slug' => 'privacidad']))
             ->assertOk()
             ->assertSee('Privacidad revisada')
-            ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
-            ->assertDontSee('<script>alert(1)</script>', false);
+            ->assertDontSee('<script>alert(1)</script>', false)
+            ->assertDontSee('alert(1)', false);
     }
 
     public function test_security_headers_are_present_on_public_responses(): void

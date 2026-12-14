@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules;
 use Illuminate\View\View;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class RegisteredUserController extends Controller
 {
@@ -27,12 +28,25 @@ class RegisteredUserController extends Controller
         ]);
 
         $user = User::query()->create($data);
-        event(new Registered($user));
+        $mailFailed = false;
+
+        try {
+            event(new Registered($user));
+        } catch (TransportExceptionInterface $exception) {
+            // El alta no debe romperse si el SMTP falla: se avisa y el usuario puede pedir el reenvío.
+            report($exception);
+            $mailFailed = true;
+        }
+
         Auth::login($user);
         $request->session()->regenerate();
 
-        return $user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail()
+        $redirect = $user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail()
             ? redirect()->route('verification.notice')
             : redirect()->route('account.dashboard');
+
+        return $mailFailed
+            ? $redirect->with('status', 'Tu cuenta se ha creado, pero no hemos podido enviar el correo de verificación. Pulsa «reenviar» en unos minutos.')
+            : $redirect;
     }
 }

@@ -3,11 +3,15 @@
 namespace App\Services;
 
 use App\Enums\OrderStatus;
+use App\Mail\OrderPaid;
 use App\Models\Artwork;
+use App\Models\CartItem;
 use App\Models\Order;
 use App\Models\StockReservation;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Throwable;
 
 class OrderPaymentProcessor
 {
@@ -25,10 +29,12 @@ class OrderPaymentProcessor
                 return false;
             }
 
-            if ($lockedOrder->status === OrderStatus::Paid) {
-                return $lockedOrder->payment()->where('provider', $provider)
-                    ->where('provider_reference', $providerReference)
-                    ->exists();
+            // Reintentos del mismo cobro: aceptados aunque el pedido ya haya avanzado (preparando, enviado...).
+            if ($lockedOrder->payment()->where('provider', $provider)
+                ->where('provider_reference', $providerReference)
+                ->whereIn('status', ['paid', 'refunded'])
+                ->exists()) {
+                return true;
             }
 
             if ($lockedOrder->status !== OrderStatus::Pending) {
@@ -90,15 +96,42 @@ class OrderPaymentProcessor
             );
             $lockedOrder->update(['status' => OrderStatus::Paid, 'paid_at' => now()]);
 
+            if ($lockedOrder->cart_id) {
+                CartItem::query()
+                    ->where('cart_id', $lockedOrder->cart_id)
+                    ->whereIn('artwork_id', $reservations->pluck('artwork_id'))
+                    ->delete();
+            }
+
+            // Un fallo de facturación nunca debe deshacer un cobro ya verificado: se reintenta con invoices:issue-pending.
             if ($this->invoiceService->issuerConfigured()) {
-                $this->invoiceService->issueForOrder($lockedOrder);
+                try {
+                    $this->invoiceService->issueForOrder($lockedOrder);
+                } catch (Throwable $exception) {
+                    report($exception);
+                }
             } else {
                 Log::warning('Invoice issuance is pending business fiscal details.', [
                     'order_id' => $lockedOrder->getKey(),
                 ]);
             }
 
+            DB::afterCommit(fn () => $this->notify($lockedOrder->fresh('items')));
+
             return true;
         });
+    }
+
+    private function notify(Order $order): void
+    {
+        try {
+            Mail::to($order->email)->send(new OrderPaid($order));
+
+            if (filled($admin = config('commerce.business.email'))) {
+                Mail::to($admin)->send(new OrderPaid($order, forAdmin: true));
+            }
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 }
