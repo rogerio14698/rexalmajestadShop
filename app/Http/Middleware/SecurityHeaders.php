@@ -59,6 +59,11 @@ class SecurityHeaders
         }
         $connectSrc = "'self'{$connectBlob}";
 
+        // Filepond también descarga con fetch() la imagen ya guardada desde esa misma URL pública.
+        if ($appOrigin && $connectBlob !== '') {
+            $connectSrc .= " {$appOrigin}";
+        }
+
         // En local, con `npm run dev` activo, hay que permitir el dev server de Vite (HMR).
         $hotFile = public_path('hot');
 
