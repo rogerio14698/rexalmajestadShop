@@ -44,16 +44,20 @@ class SecurityHeaders
         $workerDirective = '';
 
         // Subidas de imagen de Filament (previsualización blob y worker): solo en los paneles que tienen FileUpload.
+        $connectBlob = '';
+
         if ($request->routeIs('filament.admin.resources.seo-settings.*', 'filament.admin.resources.mail-club-settings.*')) {
             $imgSrc .= ' blob:';
             $workerDirective = "worker-src 'self' blob:; ";
+            // Filepond lee el fichero elegido con fetch() sobre una URL blob: antes de subirlo.
+            $connectBlob = ' blob:';
         }
 
         // Imágenes subidas desde el panel: su URL usa APP_URL, que puede diferir del host actual (p. ej. admin.localhost en local).
         if ($appOrigin = $this->appOrigin()) {
             $imgSrc .= " {$appOrigin}";
         }
-        $connectSrc = "'self'";
+        $connectSrc = "'self'{$connectBlob}";
 
         // En local, con `npm run dev` activo, hay que permitir el dev server de Vite (HMR).
         $hotFile = public_path('hot');
