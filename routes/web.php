@@ -78,6 +78,13 @@ Route::domain('admin.rexalmajestad.com')->group(function () {
     //cuenta/facturas/{invoice}/pdf
     Route::any('/cuenta/facturas/{invoice}/pdf', fn () => abort(404));
 
+    //Blquear rutas momentaneamente
+    Route::any('/tienda{any?}', fn () => abort(404))->where('any', '.*');
+    Route::any('/portfolio{any?}', fn () => abort(404))->where('any', '.*');
+    Route::any('/exposiciones{any?}', fn () => abort(404))->where('any', '.*');
+    Route::any('/sobre-mi{any?}', fn () => abort(404))->where('any', '.*');
+    Route::any('/obras{any?}', fn () => abort(404))->where('any', '.*');
+
 
 
 });
