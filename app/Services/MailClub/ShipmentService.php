@@ -191,8 +191,34 @@ class ShipmentService
     /** @return array<string, ?string>|null */
     public function snapshot(?User $user): ?array
     {
-        $address = $user?->defaultShippingAddress();
+        if (! $user) {
+            return null;
+        }
 
-        return $address ? $address->only(['recipient', 'line_1', 'line_2', 'city', 'region_code', 'postal_code', 'country_code', 'phone']) : null;
+        $fields = ['recipient', 'line_1', 'line_2', 'city', 'region_code', 'postal_code', 'country_code', 'phone'];
+
+        if ($address = $user->defaultShippingAddress()) {
+            return $address->only($fields);
+        }
+
+        // La compra en la tienda guarda la dirección solo en el pedido, no en la libreta del cliente:
+        // se usa la del último pedido pagado como respaldo.
+        $fromOrder = $user->orders()
+            ->whereIn('status', ['paid', 'preparing', 'shipped', 'delivered'])
+            ->whereNotNull('shipping_address_snapshot')
+            ->latest('id')
+            ->value('shipping_address_snapshot');
+
+        if (is_string($fromOrder)) {
+            $fromOrder = json_decode($fromOrder, true);
+        }
+
+        if (! is_array($fromOrder) || empty($fromOrder['line_1'])) {
+            return null;
+        }
+
+        $snapshot = array_intersect_key($fromOrder + ['phone' => $user->phone], array_flip($fields));
+
+        return array_merge(array_fill_keys($fields, null), $snapshot);
     }
 }

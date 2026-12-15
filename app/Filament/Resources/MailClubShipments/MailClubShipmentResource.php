@@ -55,7 +55,7 @@ class MailClubShipmentResource extends Resource
                     ->formatStateUsing(fn ($state) => $state instanceof Status ? $state->label() : (string) $state),
                 TextColumn::make('address_snapshot')->label('Dirección')
                     ->formatStateUsing(function ($state, MailClubShipment $record) {
-                        if (is_array($state)) {
+                        if (is_array($state) && array_filter($state)) {
                             return implode(', ', array_filter($state));
                         }
 

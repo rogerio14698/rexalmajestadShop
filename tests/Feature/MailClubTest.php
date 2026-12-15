@@ -587,6 +587,32 @@ class MailClubTest extends TestCase
         app(ShipmentService::class)->transition($subscription->shipments()->firstOrFail(), MailClubShipmentStatus::Prepared, null);
     }
 
+    public function test_shipments_use_the_last_paid_order_address_when_the_address_book_is_empty(): void
+    {
+        [$user, $subscription] = $this->subscriber('orderaddr@example.test', 'sub_oa');
+        Address::query()->where('user_id', $user->getKey())->delete();
+        \App\Models\Order::query()->create([
+            'user_id' => $user->getKey(),
+            'number' => 'RMA-TEST-0099',
+            'email' => $user->email,
+            'status' => \App\Enums\OrderStatus::Paid,
+            'currency' => 'EUR',
+            'subtotal_cents' => 1000,
+            'shipping_cents' => 0,
+            'tax_cents' => 0,
+            'total_cents' => 1000,
+            'shipping_address_snapshot' => ['recipient' => 'Cliente Tienda', 'line_1' => 'Calle Mayor 1', 'city' => 'Madrid', 'region_code' => 'M', 'postal_code' => '28001', 'country_code' => 'ES', 'tax_id' => 'X'],
+            'billing_address_snapshot' => ['recipient' => 'Cliente Tienda'],
+        ]);
+        $edition = $this->edition('Agosto', 'agosto', MailClubEditionStatus::Published);
+
+        app(ShipmentService::class)->generateForEdition($edition, null);
+
+        $snapshot = $subscription->shipments()->firstOrFail()->address_snapshot;
+        $this->assertSame('Calle Mayor 1', $snapshot['line_1']);
+        $this->assertArrayNotHasKey('tax_id', $snapshot);
+    }
+
     public function test_deleting_an_edition_with_shipments_is_blocked_at_database_level(): void
     {
         [, $subscription] = $this->subscriber('fk@example.test', 'sub_fk');
