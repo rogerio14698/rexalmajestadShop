@@ -84,13 +84,9 @@
         font-size: var(--text-step-4);
         letter-spacing: -0.02em;
         color: var(--color-cobalt);
-        max-width: 90%;
-        white-space: nowrap;
-
-        // En pantallas estrechas no cabe en una línea: se permite el salto para no desbordar.
-        @media (max-width: 40em) {
-            white-space: normal;
-        }
+        max-width: 100%;
+        overflow-wrap: break-word;
+        text-wrap: balance;
     }
 
     &__kicker {
