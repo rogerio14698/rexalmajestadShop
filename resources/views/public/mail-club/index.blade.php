@@ -98,14 +98,14 @@
         <section class="mailclub-section" aria-labelledby="mailclub-how">
             <h2 id="mailclub-how">Cómo funciona</h2>
             <ol class="mailclub-stubs">
-                <li data-reveal><span>1</span> Te suscribes con tu cuenta.</li>
-                <li data-reveal><span>2</span> Pagas la cuota mensual de forma recurrente.</li>
-                <li data-reveal><span>3</span> Se prepara la edición del mes.</li>
+                <li data-reveal><span>1</span> Crea tu cuenta.</li>
+                <li data-reveal><span>2</span> Pagas la cuota mensual hasta el dia 15 de cada mes.</li>
+                <li data-reveal><span>3</span> Estoy preparando la edición a partir del 16 de cada mes.</li>
                 <li data-reveal><span>4</span> Se envía a tu dirección postal.</li>
                 <li data-reveal><span>5</span> Cada mes recibes una edición nueva mientras mantengas la suscripción activa.</li>
             </ol>
             <dl class="mailclub-facts">
-                <div><dt>Fecha de corte</dt><dd>{{ $settings->cutoff_info ?: 'Por definir' }}</dd></div>
+                <div><dt>Fecha de corte</dt><dd>{{ $settings->cutoff_info ?: 'Día '.$settings->cutoffDay().' de cada mes, a las 00:00 (hora de Madrid)' }}</dd></div>
                 <div><dt>Cobro</dt><dd>{{ $settings->billing_info ?: 'Por definir' }}</dd></div>
                 <div><dt>Envío</dt><dd>{{ $settings->shipping_info ? \Illuminate\Support\Str::limit($settings->shipping_info, 160) : 'Por definir' }}</dd></div>
             </dl>

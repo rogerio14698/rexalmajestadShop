@@ -6,11 +6,24 @@ use Laravel\Cashier\Subscription as CashierSubscription;
 
 class Subscription extends CashierSubscription
 {
+    protected static function booted(): void
+    {
+        parent::booted();
+
+        // La edición a la que da derecho se fija al crear la fila (alta en Stripe), según el día de corte.
+        static::creating(function (Subscription $subscription) {
+            if ($subscription->type === config('mailclub.subscription_type') && $subscription->mailclub_period === null) {
+                $subscription->mailclub_period = MailClubSetting::current()->targetPeriod();
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return array_merge(parent::casts(), [
             'current_period_end' => 'datetime',
             'last_stripe_event_at' => 'datetime',
+            'mailclub_period' => 'date',
         ]);
     }
 

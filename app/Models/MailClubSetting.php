@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 use Spatie\MediaLibrary\HasMedia;
@@ -13,14 +14,48 @@ class MailClubSetting extends Model implements HasMedia
 {
     use InteractsWithMedia;
 
+    public const TIMEZONE = 'Europe/Madrid';
+
     protected $fillable = [
         'name', 'tagline', 'description', 'intro_text', 'hero_image', 'price_label', 'how_it_works',
-        'shipping_info', 'cutoff_info', 'billing_info', 'cancellation_info', 'is_active',
+        'shipping_info', 'cutoff_info', 'cutoff_day', 'billing_info', 'cancellation_info', 'is_active',
     ];
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean'];
+        return ['is_active' => 'boolean', 'cutoff_day' => 'integer'];
+    }
+
+    public function cutoffDay(): int
+    {
+        return min(28, max(1, (int) $this->cutoff_day ?: 15));
+    }
+
+    /**
+     * Edición (primer día del mes) que recibe una suscripción dada en $at (por defecto, ahora).
+     * Antes del día de corte a las 00:00 (Madrid) va la edición del mes en curso; desde entonces, la del mes siguiente.
+     */
+    public function targetPeriod(?\DateTimeInterface $at = null): CarbonImmutable
+    {
+        $local = CarbonImmutable::instance($at ?? now())->setTimezone(self::TIMEZONE);
+        $firstDay = $local->startOfMonth();
+
+        return $local->day < $this->cutoffDay() ? $firstDay : $firstDay->addMonth();
+    }
+
+    /** Aviso para quien se suscribe con la edición del mes ya cerrada; null mientras el mes sigue abierto. */
+    public function cutoffNotice(): ?string
+    {
+        $now = CarbonImmutable::now(self::TIMEZONE);
+
+        if ($now->day < $this->cutoffDay()) {
+            return null;
+        }
+
+        $closed = $now->startOfMonth()->translatedFormat('F Y');
+        $next = $now->startOfMonth()->addMonth()->translatedFormat('F Y');
+
+        return "La edición de {$closed} ya está cerrada. Si te suscribes ahora, empezarás con la edición de {$next}.";
     }
 
     protected static function booted(): void

@@ -3,6 +3,7 @@
 namespace App\Services\MailClub;
 
 use App\Enums\MailClubShipmentStatus as Status;
+use App\Jobs\SendMailClubShipmentNotice;
 use App\Models\MailClubEdition;
 use App\Models\MailClubShipment;
 use App\Models\Subscription;
@@ -12,6 +13,9 @@ use Illuminate\Validation\ValidationException;
 
 class ShipmentService
 {
+    /** Minutos de espera antes de avisar al cliente, para poder deshacer una marca por error. */
+    public const NOTICE_DELAY_MINUTES = 4;
+
     /** @var array<string, list<Status>> */
     private const TRANSITIONS = [
         'pending' => [Status::Prepared, Status::Cancelled],
@@ -21,15 +25,71 @@ class ShipmentService
         'cancelled' => [],
     ];
 
-    /** Suscripciones al corriente de pago que aún no tienen envío de esta edición. */
+    /** Suscripciones al corriente de pago, con derecho a esta edición, que aún no tienen envío de ella. */
     public function eligibleSubscriptions(MailClubEdition $edition)
     {
         return Subscription::query()
             ->where('type', config('mailclub.subscription_type'))
             ->whereIn('stripe_status', ['active', 'trialing'])
             ->where(fn ($query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+            ->where(fn ($query) => $query->whereNull('mailclub_period')->orWhere('mailclub_period', '<=', $edition->period_on))
             ->whereDoesntHave('shipments', fn ($query) => $query->where('edition_id', $edition->getKey()))
             ->with('owner');
+    }
+
+    /**
+     * Marca o desmarca un envío en el checklist. Marcar programa el aviso al cliente dentro de unos minutos
+     * (ver SendMailClubShipmentNotice), para poder corregir un error antes de que salga el correo.
+     */
+    public function setShipmentMark(Subscription $subscription, MailClubEdition $edition, ?User $actor, bool $marked): MailClubShipment
+    {
+        $changed = false;
+
+        $shipment = DB::transaction(function () use ($subscription, $edition, $actor, $marked, &$changed) {
+            $shipment = MailClubShipment::query()->firstOrCreate(
+                ['subscription_id' => $subscription->getKey(), 'edition_id' => $edition->getKey()],
+                [
+                    'user_id' => $subscription->user_id,
+                    'status' => Status::Pending,
+                    'address_snapshot' => $this->snapshot($subscription->owner),
+                ],
+            );
+
+            $locked = MailClubShipment::query()->lockForUpdate()->findOrFail($shipment->getKey());
+
+            if ($shipment->wasRecentlyCreated) {
+                $locked->events()->create(['actor_id' => $actor?->getKey(), 'to_status' => Status::Pending->value, 'note' => 'Envío generado para revisión']);
+            }
+
+            if ($marked === ($locked->shipment_marked_at !== null)) {
+                return $locked;
+            }
+
+            if (! $marked && $locked->shipment_notified_at !== null) {
+                throw ValidationException::withMessages(['shipment' => 'El aviso de envío ya se ha enviado al cliente; no se puede desmarcar.']);
+            }
+
+            if ($marked && ($locked->status === Status::Cancelled || empty($locked->address_snapshot))) {
+                throw ValidationException::withMessages(['shipment' => 'No se puede marcar: el envío está cancelado o el suscriptor no tiene dirección de envío.']);
+            }
+
+            $locked->update(['shipment_marked_at' => $marked ? now() : null]);
+            $locked->events()->create([
+                'actor_id' => $actor?->getKey(),
+                'to_status' => $locked->status->value,
+                'note' => $marked ? 'Marcado como enviado' : 'Marca de envío retirada',
+            ]);
+            $changed = true;
+
+            return $locked;
+        });
+
+        if ($changed && $marked) {
+            SendMailClubShipmentNotice::dispatch($shipment->getKey(), $shipment->shipment_marked_at->getTimestamp())
+                ->delay(now()->addMinutes(self::NOTICE_DELAY_MINUTES));
+        }
+
+        return $shipment;
     }
 
     /**

@@ -39,7 +39,7 @@ class MailClubSubscriptionGuardTest extends TestCase
         $this->assertTrue($subscription->onGracePeriod());
         $this->mock(SubscriptionGateway::class)->shouldNotReceive('checkoutUrl');
 
-        $this->actingAs($user)->post(route('mailclub.subscribe'))
+        $this->actingAs($user)->post(route('mailclub.subscribe'), ['accept_terms' => 1])
             ->assertRedirect(route('account.mailclub'))
             ->assertSessionHas('status', fn ($status) => str_contains($status, 'programada para cancelarse'));
 
@@ -59,12 +59,12 @@ class MailClubSubscriptionGuardTest extends TestCase
 
         // Reanudada: sin cancelación programada.
         $this->webhook('evt_l2', 'customer.subscription.updated', $this->stripeSubscription('sub_life', 'cus_life', ['cancel_at_period_end' => false]), 2000);
-        $this->actingAs($user)->post(route('mailclub.subscribe'))->assertRedirect(route('account.mailclub'));
+        $this->actingAs($user)->post(route('mailclub.subscribe'), ['accept_terms' => 1])->assertRedirect(route('account.mailclub'));
 
         // Terminada definitivamente: ahora sí puede suscribirse de nuevo.
         $this->webhook('evt_l3', 'customer.subscription.deleted', $this->stripeSubscription('sub_life', 'cus_life', ['status' => 'canceled', 'ended_at' => now()->subMinute()->timestamp]), 3000);
         $this->assertFalse($user->fresh()->hasLiveMailClubSubscription());
-        $this->actingAs($user)->post(route('mailclub.subscribe'))->assertRedirect('https://checkout.stripe.com/c/pay/cs_test_new');
+        $this->actingAs($user)->post(route('mailclub.subscribe'), ['accept_terms' => 1])->assertRedirect('https://checkout.stripe.com/c/pay/cs_test_new');
     }
 
     public function test_an_expired_period_allows_a_new_subscription_even_if_the_status_has_not_arrived_yet(): void
@@ -75,7 +75,7 @@ class MailClubSubscriptionGuardTest extends TestCase
         ]);
         $this->mock(SubscriptionGateway::class)->shouldReceive('checkoutUrl')->once()->andReturn('https://checkout.stripe.com/c/pay/cs_test_again');
 
-        $this->actingAs($user)->post(route('mailclub.subscribe'))->assertRedirect('https://checkout.stripe.com/c/pay/cs_test_again');
+        $this->actingAs($user)->post(route('mailclub.subscribe'), ['accept_terms' => 1])->assertRedirect('https://checkout.stripe.com/c/pay/cs_test_again');
     }
 
     /**
@@ -93,7 +93,7 @@ class MailClubSubscriptionGuardTest extends TestCase
         Subscription::query()->create(['user_id' => $user->getKey(), 'type' => 'mail-club', 'stripe_id' => 'sub_'.$status, 'stripe_status' => $status]);
         $this->mock(SubscriptionGateway::class)->shouldNotReceive('checkoutUrl');
 
-        $this->actingAs($user)->post(route('mailclub.subscribe'))->assertRedirect(route('account.mailclub'));
+        $this->actingAs($user)->post(route('mailclub.subscribe'), ['accept_terms' => 1])->assertRedirect(route('account.mailclub'));
     }
 
     public function test_stripe_is_the_source_of_truth_when_the_webhook_has_not_arrived_yet(): void
@@ -103,7 +103,7 @@ class MailClubSubscriptionGuardTest extends TestCase
         $user = $this->customer('cus_lag');
         $this->assertFalse($user->hasLiveMailClubSubscription(), 'La BD local todavía no sabe nada.');
 
-        $this->actingAs($user)->post(route('mailclub.subscribe'))
+        $this->actingAs($user)->post(route('mailclub.subscribe'), ['accept_terms' => 1])
             ->assertRedirect(route('account.mailclub'))
             ->assertSessionHas('status', fn ($status) => str_contains($status, 'Stripe ya tiene una suscripción'));
 
@@ -117,7 +117,7 @@ class MailClubSubscriptionGuardTest extends TestCase
         $stripe->liveStatuses = ['canceled', 'incomplete_expired'];
         $user = $this->customer('cus_old');
 
-        $this->actingAs($user)->post(route('mailclub.subscribe'))->assertRedirect('https://checkout.stripe.com/c/pay/cs_test_fake_1');
+        $this->actingAs($user)->post(route('mailclub.subscribe'), ['accept_terms' => 1])->assertRedirect('https://checkout.stripe.com/c/pay/cs_test_fake_1');
         $this->assertCount(1, $stripe->sessionsCreated);
     }
 
@@ -127,8 +127,8 @@ class MailClubSubscriptionGuardTest extends TestCase
         $user = User::factory()->create();
         Address::query()->create($this->address($user));
 
-        $first = $this->actingAs($user)->post(route('mailclub.subscribe'));
-        $second = $this->actingAs($user)->post(route('mailclub.subscribe'));
+        $first = $this->actingAs($user)->post(route('mailclub.subscribe'), ['accept_terms' => 1]);
+        $second = $this->actingAs($user)->post(route('mailclub.subscribe'), ['accept_terms' => 1]);
 
         $first->assertRedirect('https://checkout.stripe.com/c/pay/cs_test_fake_1');
         $second->assertRedirect('https://checkout.stripe.com/c/pay/cs_test_fake_1');
@@ -146,7 +146,7 @@ class MailClubSubscriptionGuardTest extends TestCase
         $held = Cache::lock('mailclub-subscribe:'.$user->getKey(), 30);
         $this->assertTrue($held->get());
 
-        $this->actingAs($user)->post(route('mailclub.subscribe'))
+        $this->actingAs($user)->post(route('mailclub.subscribe'), ['accept_terms' => 1])
             ->assertSessionHasErrors('subscription');
 
         $held->release();

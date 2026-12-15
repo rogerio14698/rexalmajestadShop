@@ -66,6 +66,8 @@ class AppServiceProvider extends ServiceProvider
             ->withErrors([$field => $message.' Inténtalo de nuevo en '.ceil(((int) ($headers['Retry-After'] ?? 60)) / 60).' min.'])
             ->withHeaders($headers);
 
+        RateLimiter::for('mailclub-shipping', fn () => Limit::perMinute(5));
+
         RateLimiter::for('login', fn (Request $request) => [
             Limit::perMinute(5)->by('login:'.$request->ip().'|'.$email($request))->response($blocked('email', 'Demasiados intentos de acceso.')),
             Limit::perMinute(20)->by('login-ip:'.$request->ip())->response($blocked('email', 'Demasiados intentos de acceso desde tu conexión.')),

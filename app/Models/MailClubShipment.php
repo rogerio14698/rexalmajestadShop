@@ -11,7 +11,7 @@ class MailClubShipment extends Model
 {
     protected $fillable = [
         'user_id', 'edition_id', 'subscription_id', 'address_snapshot', 'status', 'carrier', 'tracking_number',
-        'prepared_at', 'shipped_at', 'delivered_at', 'notes',
+        'prepared_at', 'shipped_at', 'delivered_at', 'notes', 'shipment_marked_at', 'shipment_notified_at',
     ];
 
     protected function casts(): array
@@ -22,6 +22,8 @@ class MailClubShipment extends Model
             'prepared_at' => 'datetime',
             'shipped_at' => 'datetime',
             'delivered_at' => 'datetime',
+            'shipment_marked_at' => 'datetime',
+            'shipment_notified_at' => 'datetime',
         ];
     }
 

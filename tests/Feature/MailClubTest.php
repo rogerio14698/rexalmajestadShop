@@ -8,6 +8,8 @@ use App\Filament\Resources\MailClubEditions\Pages\CreateMailClubEdition;
 use App\Filament\Resources\MailClubFaqs\Pages\ManageMailClubFaqs;
 use App\Filament\Resources\MailClubItems\Pages\ManageMailClubItems;
 use App\Filament\Resources\NavigationLinks\Pages\ManageNavigationLinks;
+use App\Jobs\SendMailClubShipmentNotice;
+use App\Mail\MailClubShipped;
 use App\Models\Address;
 use App\Models\Category;
 use App\Models\MailClubDigitalContent;
@@ -23,10 +25,14 @@ use App\Models\User;
 use App\Models\WebhookEvent;
 use App\Services\MailClub\ShipmentService;
 use App\Services\MailClub\SubscriptionGateway;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -211,7 +217,9 @@ class MailClubTest extends TestCase
 
         $edition = MailClubEdition::query()->where('slug', 'edicion-de-enero')->firstOrFail();
         $this->assertNotNull($edition->published_at);
-        $this->get(route('mailclub.edition', 'edicion-de-enero'))->assertOk()->assertSee('Edición de enero');
+        // Publicada hace un minuto: evita la comparación de texto en SQLite con la misma marca de segundo.
+        $edition->update(['published_at' => now()->subMinute()]);
+        $this->get('https://rexalmajestad.com/mail-club/ediciones/edicion-de-enero')->assertOk()->assertSee('Edición de enero');
 
         foreach (['mail-club-settings', 'mail-club-editions', 'mail-club-items', 'mail-club-faqs', 'mail-club-subscribers', 'mail-club-shipments', 'navigation-links'] as $page) {
             $this->get(self::ADMIN_URL.'/'.$page)->assertOk();
@@ -352,14 +360,14 @@ class MailClubTest extends TestCase
 
         $this->post(route('mailclub.subscribe'))->assertRedirect(route('login'));
 
-        $this->actingAs($user)->post(route('mailclub.subscribe'))->assertSessionHasErrors('subscription');
+        $this->actingAs($user)->post(route('mailclub.subscribe'), ['accept_terms' => 1])->assertSessionHasErrors('subscription');
 
         config(['mailclub.stripe_price_id' => 'price_test_123']);
-        $this->actingAs($user)->post(route('mailclub.subscribe'))->assertRedirect(route('account.mailclub.address'));
+        $this->actingAs($user)->post(route('mailclub.subscribe'), ['accept_terms' => 1])->assertRedirect(route('account.mailclub.address'));
 
         Address::query()->create($this->address($user));
 
-        $this->actingAs($user)->post(route('mailclub.subscribe'))->assertRedirect('https://checkout.stripe.com/c/pay/cs_test_sub');
+        $this->actingAs($user)->post(route('mailclub.subscribe'), ['accept_terms' => 1])->assertRedirect('https://checkout.stripe.com/c/pay/cs_test_sub');
         $this->assertFalse($user->hasActiveMailClubSubscription(), 'Volver del checkout no concede la suscripción.');
     }
 
@@ -402,7 +410,7 @@ class MailClubTest extends TestCase
         MailClubSetting::current()->update(['is_active' => true]);
         $this->mock(SubscriptionGateway::class)->shouldNotReceive('checkoutUrl');
 
-        $this->actingAs($user)->post(route('mailclub.subscribe'))->assertRedirect(route('account.mailclub'));
+        $this->actingAs($user)->post(route('mailclub.subscribe'), ['accept_terms' => 1])->assertRedirect(route('account.mailclub'));
     }
 
     public function test_cancelled_subscription_in_grace_period_can_be_resumed_through_stripe_only(): void
@@ -590,6 +598,72 @@ class MailClubTest extends TestCase
         $edition->delete();
     }
 
+    public function test_marking_a_shipment_queues_a_delayed_notice_and_unmarking_cancels_it_before_it_is_sent(): void
+    {
+        Bus::fake([SendMailClubShipmentNotice::class]);
+        [, $subscription] = $this->subscriber('mark@example.test', 'sub_mark');
+        $edition = $this->edition('Diciembre', 'diciembre', MailClubEditionStatus::Published);
+        $service = app(ShipmentService::class);
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $shipment = $service->setShipmentMark($subscription, $edition, $admin, true);
+        $this->assertNotNull($shipment->fresh()->shipment_marked_at);
+        Bus::assertDispatched(SendMailClubShipmentNotice::class, fn ($job) => $job->shipmentId === $shipment->getKey());
+
+        $service->setShipmentMark($subscription, $edition, $admin, false);
+        $this->assertNull($shipment->fresh()->shipment_marked_at, 'Desmarcar retira la marca antes del aviso.');
+    }
+
+    public function test_notice_job_sends_only_when_the_mark_is_still_current_and_is_not_sent_twice(): void
+    {
+        Mail::fake();
+        Bus::fake();
+        [$user, $subscription] = $this->subscriber('notice@example.test', 'sub_notice');
+        $edition = $this->edition('Enero', 'enero', MailClubEditionStatus::Published);
+        $service = app(ShipmentService::class);
+        $shipment = $service->setShipmentMark($subscription, $edition, null, true);
+        $markedAt = $shipment->fresh()->shipment_marked_at->getTimestamp();
+
+        (new SendMailClubShipmentNotice($shipment->getKey(), $markedAt - 60))->handle($service);
+        Mail::assertNothingSent();
+
+        (new SendMailClubShipmentNotice($shipment->getKey(), $markedAt))->handle($service);
+        (new SendMailClubShipmentNotice($shipment->getKey(), $markedAt))->handle($service);
+        Mail::assertSentCount(1);
+        Mail::assertSent(MailClubShipped::class, fn ($mail) => $mail->hasTo($user->email));
+        $this->assertSame(MailClubShipmentStatus::Shipped, $shipment->fresh()->status);
+    }
+
+    public function test_the_shipping_notice_job_is_rate_limited_to_five_per_minute(): void
+    {
+        $limit = RateLimiter::limiter('mailclub-shipping');
+        $this->assertNotNull($limit);
+        $this->assertSame(5, $limit(new \stdClass)->maxAttempts);
+    }
+
+    public function test_cutoff_switches_edition_at_midnight_madrid_time(): void
+    {
+        $settings = MailClubSetting::current();
+        $settings->update(['cutoff_day' => 15]);
+
+        // 14 dic 23:59 Madrid (22:59 UTC): aún es la edición de diciembre.
+        $this->assertSame('2026-12-01', $settings->targetPeriod(CarbonImmutable::parse('2026-12-14 22:59:00', 'UTC'))->toDateString());
+        // 15 dic 00:00 Madrid (23:00 UTC): ya es la de enero.
+        $this->assertSame('2027-01-01', $settings->targetPeriod(CarbonImmutable::parse('2026-12-14 23:00:00', 'UTC'))->toDateString());
+    }
+
+    public function test_shipments_skip_editions_that_the_subscription_is_not_entitled_to(): void
+    {
+        [, $subscription] = $this->subscriber('period@example.test', 'sub_period');
+        $subscription->update(['mailclub_period' => '2027-01-01']);
+        $december = $this->edition('Diciembre', 'dic-period', MailClubEditionStatus::Published, ['period_on' => '2026-12-01']);
+        $january = $this->edition('Enero', 'ene-period', MailClubEditionStatus::Published, ['period_on' => '2027-01-01']);
+        $service = app(ShipmentService::class);
+
+        $this->assertSame(0, $service->eligibleSubscriptions($december)->count());
+        $this->assertSame(1, $service->eligibleSubscriptions($january)->count());
+    }
+
     // ——— Helpers ———
 
     /**
@@ -603,6 +677,8 @@ class MailClubTest extends TestCase
             'user_id' => $user->getKey(), 'type' => 'mail-club', 'stripe_id' => $stripeSubscriptionId,
             'stripe_status' => $status, 'stripe_price' => 'price_test_123',
         ]);
+        // Sin periodo, la suscripción da derecho a cualquier edición (igual que las anteriores al cambio de corte).
+        $subscription->update(['mailclub_period' => null]);
 
         return [$user, $subscription];
     }

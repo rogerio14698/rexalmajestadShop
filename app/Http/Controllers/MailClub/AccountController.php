@@ -7,8 +7,10 @@ use App\Exceptions\CommerceConfigurationException;
 use App\Http\Controllers\Controller;
 use App\Models\MailClubDigitalContent;
 use App\Models\MailClubEdition;
+use App\Models\MailClubConsent;
 use App\Models\MailClubPayment;
 use App\Models\MailClubSetting;
+use App\Models\LegalDocument;
 use App\Models\Subscription;
 use App\Services\MailClub\SubscriptionGateway;
 use Illuminate\Http\RedirectResponse;
@@ -70,6 +72,14 @@ class AccountController extends Controller
                 return redirect()->route('account.mailclub.address')->with('status', 'Añade tu dirección de envío antes de suscribirte.');
             }
 
+            $request->validate([
+                'accept_terms' => ['accepted'],
+            ], [
+                'accept_terms.accepted' => 'Debes aceptar las condiciones de envío y de compra para suscribirte.',
+            ]);
+
+            $this->recordTermsAcceptance($request);
+
             return Redirect::away($this->gateway->checkoutUrl($user));
         } catch (AlreadySubscribedException $exception) {
             return redirect()->route('account.mailclub')
@@ -96,6 +106,23 @@ class AccountController extends Controller
             $subscription->valid() => $redirect->with('status', 'Ya tienes una suscripción al Mail Club.'),
             default => $redirect->withErrors(['subscription' => 'Ya tienes una suscripción con un pago pendiente. Actualiza tu método de pago desde el portal de facturación en lugar de crear otra.']),
         };
+    }
+
+    /** Guarda la aceptación de las condiciones con la versión publicada de cada documento. */
+    private function recordTermsAcceptance(Request $request): void
+    {
+        $documents = LegalDocument::query()
+            ->whereIn('slug', MailClubConsent::REQUIRED_DOCUMENTS)
+            ->get()
+            ->mapWithKeys(fn (LegalDocument $document) => [$document->slug => $document->published_at?->toIso8601String()])
+            ->all();
+
+        MailClubConsent::query()->create([
+            'user_id' => $request->user()->getKey(),
+            'accepted_at' => now(),
+            'ip_address' => $request->ip(),
+            'documents' => $documents,
+        ]);
     }
 
     public function portal(Request $request): RedirectResponse

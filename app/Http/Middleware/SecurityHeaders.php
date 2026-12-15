@@ -43,7 +43,8 @@ class SecurityHeaders
         $imgSrc = "'self' data: https:";
         $workerDirective = '';
 
-        if ($request->routeIs('filament.admin.resources.seo-settings.*')) {
+        // Subidas de imagen de Filament (previsualización blob y worker): solo en los paneles que tienen FileUpload.
+        if ($request->routeIs('filament.admin.resources.seo-settings.*', 'filament.admin.resources.mail-club-settings.*')) {
             $imgSrc .= ' blob:';
             $workerDirective = "worker-src 'self' blob:; ";
         }

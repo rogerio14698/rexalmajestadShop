@@ -84,7 +84,12 @@
         font-size: var(--text-step-4);
         letter-spacing: -0.02em;
         color: var(--color-cobalt);
-        max-width: 12ch;
+        white-space: nowrap;
+
+        // En pantallas estrechas no cabe en una línea: se permite el salto para no desbordar.
+        @media (max-width: 40em) {
+            white-space: normal;
+        }
     }
 
     &__kicker {
@@ -196,6 +201,7 @@
     background: var(--color-bone);
     color: var(--color-ink);
 
+   /*
     &:nth-child(odd) {
         transform: rotate(-0.8deg);
     }
@@ -203,6 +209,7 @@
     &:nth-child(even) {
         transform: rotate(0.8deg);
     }
+    */
 
     img {
         width: 100%;

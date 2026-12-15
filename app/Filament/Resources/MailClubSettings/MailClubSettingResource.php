@@ -51,6 +51,8 @@ class MailClubSettingResource extends Resource
             Textarea::make('how_it_works')->label('Información general de funcionamiento')->rows(4)->maxLength(2000),
             Textarea::make('shipping_info')->label('Información de envío')->rows(3)->maxLength(2000),
             TextInput::make('cutoff_info')->label('Fecha de corte')->maxLength(255)->helperText('Déjalo vacío mientras no esté definida: la web mostrará «Por definir».'),
+            TextInput::make('cutoff_day')->label('Día de corte del mes')->numeric()->required()->minValue(1)->maxValue(28)->default(15)
+                ->helperText('A las 00:00 (hora de Madrid) de este día, las suscripciones pasan a la edición del mes siguiente. Máximo 28.'),
             TextInput::make('billing_info')->label('Fecha/condiciones de cobro')->maxLength(255)->helperText('Déjalo vacío mientras no esté definido.'),
             Textarea::make('cancellation_info')->label('Condiciones de cancelación')->rows(3)->maxLength(2000),
             Toggle::make('is_active')->label('Suscripciones abiertas')

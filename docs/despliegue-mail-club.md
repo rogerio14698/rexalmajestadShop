@@ -69,6 +69,24 @@ Todas son aditivas (no borran ni modifican datos existentes). Probadas con `migr
 | `2026_12_15_110000_seed_builtin_navigation_links` | Filas de los enlaces fijos del menú. |
 | `2026_12_15_120000_add_logout_and_category_navigation_links` | Fila "Cerrar sesión" y sincronización de categorías con el módulo de enlaces. |
 | `2026_12_15_130000_reset_category_navigation_order` | Orden inicial de las categorías en el menú. |
+| `2026_12_17_100000_add_cutoff_day_to_mail_club_settings` | Columna `cutoff_day` (por defecto 15): día de corte mensual. |
+| `2026_12_17_110000_add_mailclub_period_to_subscriptions` | Columna indexada `subscriptions.mailclub_period` (edición a la que pertenece la suscripción). Las existentes quedan `NULL` y entran en cualquier edición. |
+| `2026_12_17_120000_create_mail_club_consents_table` | Registro de aceptación de los términos de envío y compra (`envios`, `compra-y-devoluciones`). |
+| `2026_12_17_130000_add_shipment_notice_fields_to_mail_club_shipments` | `shipment_marked_at` y `shipment_notified_at` en los envíos. |
+
+## 4.1 Corte mensual, envíos y cola de correos
+
+- **Corte**: el valor de `cutoff_day` (1–28, por defecto 15) se edita en *Mail Club → Configuración*. Desde las 00:00 (zona `Europe/Madrid`) del día de corte, las nuevas suscripciones van a la edición del mes siguiente y la web lo indica.
+- **Asignación**: `mailclub_period` se fija al crear la suscripción en la base de datos (webhooks de Cashier, `SubscriptionSync`), no al iniciar el pago. Un pago iniciado antes del corte pero completado después queda en la edición siguiente.
+- **Términos**: el alta exige aceptar los términos de envío y de compra. Las páginas legales se gestionan en `/admin/legal-documents`, con los slugs indicados.
+- **Marcar envío**: en *Mail Club → Suscriptores* la columna "Enviado" se puede marcar o desmarcar. El correo al cliente se programa 4 minutos después y solo se envía si la marca sigue vigente. Desmarcar antes de ese plazo lo cancela.
+- **Cola**: el correo usa la cola de Laravel con el limitador `mailclub-shipping` (5 envíos por minuto, definido en `AppServiceProvider`). Requiere `QUEUE_CONNECTION=database` (o `redis`) y un worker activo en el VPS:
+
+  ```bash
+  php artisan queue:work --queue=default --sleep=3 --tries=3
+  ```
+
+  Gestiónalo con Supervisor (`autostart`, `autorestart`) y reinícialo tras cada despliegue con `php artisan queue:restart`.
 
 ## 5. Puesta en marcha del club
 

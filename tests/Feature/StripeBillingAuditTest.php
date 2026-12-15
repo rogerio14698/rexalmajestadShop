@@ -125,7 +125,7 @@ class StripeBillingAuditTest extends TestCase
         MailClubSetting::current()->update(['is_active' => true]);
         $this->mock(SubscriptionGateway::class)->shouldNotReceive('checkoutUrl');
 
-        $this->actingAs($user)->post(route('mailclub.subscribe'))
+        $this->actingAs($user)->post(route('mailclub.subscribe'), ['accept_terms' => 1])
             ->assertRedirect(route('account.mailclub'))
             ->assertSessionHasErrors('subscription');
     }
@@ -138,7 +138,7 @@ class StripeBillingAuditTest extends TestCase
         MailClubSetting::current()->update(['is_active' => true]);
         $this->mock(SubscriptionGateway::class)->shouldReceive('checkoutUrl')->andThrow(new CommerceConfigurationException('Price de Stripe no válido: interno'));
 
-        $this->actingAs($user)->post(route('mailclub.subscribe'))->assertSessionHasErrors('subscription');
+        $this->actingAs($user)->post(route('mailclub.subscribe'), ['accept_terms' => 1])->assertSessionHasErrors('subscription');
         $this->assertStringNotContainsString('interno', (string) session('errors')->first('subscription'));
         $this->assertStringContainsString('problema de configuración', (string) session('errors')->first('subscription'));
     }
