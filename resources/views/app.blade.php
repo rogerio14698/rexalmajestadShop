@@ -51,13 +51,6 @@
         </button>
 
         <div class="site-shell" data-menu-background>
-            @if ($seo['logo_url'])
-                <header class="site-brand">
-                    <a href="{{ route('home') }}">
-                        <img src="{{ $seo['logo_url'] }}" alt="{{ $seo['profile_name'] ?? 'Rexalmajestad' }}">
-                    </a>
-                </header>
-            @endif
             <main class="site-main" id="contenido" tabindex="-1">
                 {{ $slot }}
             </main>

@@ -31,11 +31,7 @@
 </nav>
 
 <nav class="account-nav" aria-label="Secciones de cuenta">
-    <a href="{{ route('account.dashboard') }}" @if ($currentRoute === 'account.dashboard') aria-current="page" @endif>Panel</a>
-    <a href="{{ route('account.orders') }}" @if (str_starts_with($currentRoute ?? '', 'account.orders')) aria-current="page" @endif>Pedidos</a>
-    <a href="{{ route('account.favorites') }}" @if ($currentRoute === 'account.favorites') aria-current="page" @endif>Favoritos</a>
-    <a href="{{ route('account.invoices') }}" @if ($currentRoute === 'account.invoices') aria-current="page" @endif>Facturas</a>
-    <a href="{{ route('account.addresses') }}" @if (str_starts_with($currentRoute ?? '', 'account.addresses')) aria-current="page" @endif>Direcciones</a>
-    <a href="{{ route('account.mailclub') }}" @if (str_starts_with($currentRoute ?? '', 'account.mailclub')) aria-current="page" @endif>Mail Club</a>
-    <a href="{{ route('profile.edit') }}" @if ($currentRoute === 'profile.edit') aria-current="page" @endif>Perfil y privacidad</a>
+    @foreach (\App\Models\AccountNavigationLink::menu() as $link)
+        <a href="{{ $link->resolvedUrl() }}" @if ($link->isCurrent()) aria-current="page" @endif>{{ $link->label }}</a>
+    @endforeach
 </nav>

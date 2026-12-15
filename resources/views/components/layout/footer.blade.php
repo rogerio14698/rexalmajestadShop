@@ -16,6 +16,14 @@
     $entries = $entries->where('is_active', true)->sortBy([['sort_order', 'asc'], ['id', 'asc']]);
 @endphp
 <footer class="site-footer">
+    @php
+        $seo = \App\Models\SeoSetting::resolved();
+    @endphp
+    @if ($seo['logo_url'])
+        <a class="site-footer__brand" href="{{ route('home') }}">
+            <img src="{{ $seo['logo_url'] }}" alt="{{ $seo['profile_name'] ?? 'Rexalmajestad' }}" width="120" height="40" loading="lazy">
+        </a>
+    @endif
     <nav aria-label="Navegación del pie">
         @foreach ($entries as $entry)
             @php

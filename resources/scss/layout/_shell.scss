@@ -8,25 +8,6 @@
     min-height: 70vh;
 }
 
-.site-brand {
-    @include page-gutter;
-
-    padding-block: clamp(1rem, 3vw, 2rem) 0;
-}
-
-.site-brand a {
-    display: inline-flex;
-    min-width: 2.75rem;
-    min-height: 3.25rem;
-    align-items: center;
-}
-
-.site-brand img {
-    max-width: min(12rem, 50vw);
-    max-height: 3.25rem;
-    object-fit: contain;
-}
-
 .site-menu-trigger {
     position: fixed;
     z-index: 120;
@@ -249,12 +230,27 @@
     @include page-gutter;
 
     display: flex;
+    flex-wrap: wrap;
     min-height: 9rem;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-4);
     color: var(--color-ink);
     font-size: var(--text-step--1);
+}
+
+.site-footer__brand {
+    display: inline-flex;
+    flex-basis: 100%;
+    align-items: center;
+    min-height: 2.5rem;
+}
+
+.site-footer__brand img {
+    width: auto;
+    height: 2.25rem;
+    max-width: 8rem;
+    object-fit: contain;
 }
 
 .site-footer nav {
