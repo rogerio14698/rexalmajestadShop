@@ -51,6 +51,17 @@ class MailClubSubscriberResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->description(function ($livewire) {
+                $period = self::selectedPeriod($livewire);
+
+                if ($period === null) {
+                    return 'Elige una edición en el filtro para poder marcar envíos.';
+                }
+
+                return self::editionFor($period) === null
+                    ? 'No existe edición para este mes: créala en Mail Club → Ediciones para poder marcar envíos.'
+                    : 'La casilla "Enviado" marca el envío de la edición elegida y avisa por email al cliente pasados unos minutos.';
+            })
             ->columns([
                 ToggleColumn::make('shipment_marked')
                     ->label('Enviado')
@@ -70,10 +81,17 @@ class MailClubSubscriberResource extends Resource
                             throw new Halt;
                         }
 
+                        Notification::make()->success()
+                            ->title($state ? 'Marcado como enviado' : 'Marca de envío retirada')
+                            ->body($state ? 'El cliente recibirá el aviso por email en '.ShipmentService::NOTICE_DELAY_MINUTES.' minutos. Hasta entonces puedes desmarcarlo.' : null)
+                            ->send();
+
                         return $state;
                     })
                     ->disabled(fn ($livewire) => self::editionFor(self::selectedPeriod($livewire)) === null)
-                    ,
+                    ->tooltip(fn ($livewire) => self::editionFor(self::selectedPeriod($livewire)) === null
+                        ? 'Desactivado: elige en el filtro "Edición" un mes que tenga edición creada.'
+                        : 'Marca esta suscripción como enviada para la edición elegida en el filtro.'),
                 TextColumn::make('owner.name')->label('Usuario')->searchable(),
                 TextColumn::make('owner.email')->label('Email')->searchable(),
                 TextColumn::make('owner.phone')->label('Teléfono')->placeholder('Sin teléfono')->toggleable(),
@@ -99,7 +117,7 @@ class MailClubSubscriberResource extends Resource
                     ->options(fn () => self::editionOptions())
                     ->default(fn () => MailClubSetting::current()->targetPeriod()->toDateString())
                     ->query(fn (Builder $query, array $data) => $data['value'] ?? null
-                        ? $query->where(fn ($q) => $q->whereNull('mailclub_period')->orWhere('mailclub_period', '<=', $data['value']))
+                        ? $query->where(fn ($q) => $q->whereNull('mailclub_period')->orWhereDate('mailclub_period', '<=', $data['value']))
                         : $query)
                     ->placeholder('Todas'),
                 SelectFilter::make('stripe_status')->label('Estado')->options([
