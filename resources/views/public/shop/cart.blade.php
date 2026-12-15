@@ -8,7 +8,7 @@
         @endif
         @if ($cart->items->isEmpty())
             <p>Tu carrito está vacío.</p>
-            <a class="text-link" href="{{ route('shop.index') }}">Volver a la tienda</a>
+            {{-- <a class="text-link" href="{{ route('shop.index') }}">Volver a la tienda</a> --}}
         @else
             <div class="cart-list">
                 @foreach ($cart->items as $item)
