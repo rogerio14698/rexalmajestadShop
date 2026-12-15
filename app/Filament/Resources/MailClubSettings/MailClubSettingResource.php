@@ -45,7 +45,19 @@ class MailClubSettingResource extends Resource
             Textarea::make('description')->label('Descripción (SEO y resumen)')->rows(3)->maxLength(500),
             Textarea::make('intro_text')->label('Texto de presentación')->rows(5)->maxLength(2000),
             FileUpload::make('hero_image')->label('Imagen principal')->image()->disk('public')->directory('mail-club')
-                ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(6144),
+                ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(6144)
+                ->getUploadedFileUsing(static function (FileUpload $component, string $file, string|array|null $storedFileNames): ?array {
+                    $upload = $component->getUploadedFile($file, $storedFileNames);
+
+                    if ($upload === null) {
+                        return null;
+                    }
+
+                    // FilePond descarga la imagen desde el panel, no desde el dominio público de APP_URL (evita CORS).
+                    $path = parse_url($upload['url'], PHP_URL_PATH);
+
+                    return is_string($path) && str_starts_with($path, '/') ? [...$upload, 'url' => $path] : null;
+                }),
             TextInput::make('price_label')->label('Precio mostrado')->required()->maxLength(60)
                 ->helperText('Solo texto informativo. El importe que se cobra lo define el Price de Stripe (MAIL_CLUB_STRIPE_PRICE_ID en el servidor); cambiar este texto no cambia el cobro.'),
             Textarea::make('how_it_works')->label('Información general de funcionamiento')->rows(4)->maxLength(2000),
