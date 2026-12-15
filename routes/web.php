@@ -53,8 +53,18 @@ Route::domain('admin.rexalmajestad.com')->group(function () {
     Route::any('/recuperar-contrasena', fn () => abort(404));
     Route::any('/restablecer-contrasena/{token?}', fn () => abort(404));
     Route::any('/verificar-correo/{any?}', fn () => abort(404));
+    //Ruta del /mail-club
+    Route::any('/mail-club/{any?}', fn () => abort(404))->where('any', '.*');
     Route::any('/cuenta/{any?}', fn () => abort(404))->where('any', '.*');
-    Route::any('/perfil', fn () => abort(404));
+    Route::any('/perfil/{any?}', fn () => abort(404))->where('any', '.*');
+    // tienda
+    Route::any('/tienda/{any?}', fn () => abort(404))->where('any', '.*');
+    //carrito
+    Route::any('/carrito/{any?}', fn () => abort(404))->where('any', '.*');
+    
+
+
+
 });
 
 // En el dominio principal: bloquea /admin/... para que no se use ahí
