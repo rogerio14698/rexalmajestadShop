@@ -61,7 +61,22 @@ Route::domain('admin.rexalmajestad.com')->group(function () {
     Route::any('/tienda/{any?}', fn () => abort(404))->where('any', '.*');
     //carrito
     Route::any('/carrito/{any?}', fn () => abort(404))->where('any', '.*');
-    
+    //porfolio
+    Route::any('/portfolio/{any?}', fn () => abort(404))->where('any', '.*');
+    ///checkout
+    Route::any('/checkout/{any?}', fn () => abort(404))->where('any', '.*');
+    ///pedidos
+    Route::any('/pagos//{any?}', fn () => abort(404))->where('any', '.*');
+    //facturas
+    Route::any('/facturas/{any?}', fn () => abort(404))->where('any', '.*');
+    ///datos-personales
+    Route::any('/datos-personales/{any?}', fn () => abort(404))->where('any', '.*');
+    //perfil
+    Route::any('/perfil/{any?}', fn () => abort(404))->where('any', '.*');
+    ///solicitudes-privacidad
+    Route::any('/solicitudes-privacidad/{any?}', fn () => abort(404))->where('any', '.*');
+    //cuenta/facturas/{invoice}/pdf
+    Route::any('/cuenta/facturas/{invoice}/pdf', fn () => abort(404));
 
 
 
