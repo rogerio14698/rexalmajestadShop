@@ -1,6 +1,6 @@
 @php
     $user = $subscription->owner;
-    $address = $user?->defaultShippingAddress();
+    $address = app(\App\Services\MailClub\ShipmentService::class)->snapshot($user);
     $payments = \App\Models\MailClubPayment::query()->where('stripe_subscription_id', $subscription->stripe_id)->latest('id')->get();
 @endphp
 <div class="space-y-4">
@@ -9,7 +9,7 @@
     <div>
         <h3 class="font-semibold">Dirección de envío actual</h3>
         @if ($address)
-            <p>{{ implode(', ', array_filter([$address->recipient, $address->line_1, $address->line_2, $address->postal_code.' '.$address->city, $address->region_code, $address->country_code, $address->phone])) }}</p>
+            <p>{{ implode(', ', array_filter($address)) }}</p>
         @else
             <p>Sin dirección de envío.</p>
         @endif
