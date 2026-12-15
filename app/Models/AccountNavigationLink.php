@@ -9,21 +9,33 @@ use Illuminate\Support\Facades\Request;
 
 class AccountNavigationLink extends Model
 {
+    /** Secciones: 'account' = menú de /cuenta; 'explore' = barra «Explorar sitio» de /cuenta. */
+    public const SECTIONS = [
+        'account' => 'Menú de mi cuenta',
+        'explore' => 'Explorar sitio',
+    ];
+
     /**
-     * Páginas fijas de /cuenta: clave => [etiqueta por defecto, ruta, patrón de ruta activa].
+     * Páginas fijas: clave => [etiqueta por defecto, ruta, patrón de ruta activa, sección].
      * Se pueden mostrar/ocultar, renombrar y reordenar, pero su destino no cambia.
      */
     public const BUILT_IN = [
-        'dashboard' => ['Panel', 'account.dashboard', 'account.dashboard'],
-        'orders' => ['Pedidos', 'account.orders', 'account.orders*'],
-        'favorites' => ['Favoritos', 'account.favorites', 'account.favorites'],
-        'invoices' => ['Facturas', 'account.invoices', 'account.invoices'],
-        'addresses' => ['Direcciones', 'account.addresses', 'account.addresses*'],
-        'mailclub' => ['Mail Club', 'account.mailclub', 'account.mailclub*'],
-        'profile' => ['Perfil y privacidad', 'profile.edit', 'profile.edit'],
+        'dashboard' => ['Panel', 'account.dashboard', 'account.dashboard', 'account'],
+        'orders' => ['Pedidos', 'account.orders', 'account.orders*', 'account'],
+        'favorites' => ['Favoritos', 'account.favorites', 'account.favorites', 'account'],
+        'invoices' => ['Facturas', 'account.invoices', 'account.invoices', 'account'],
+        'addresses' => ['Direcciones', 'account.addresses', 'account.addresses*', 'account'],
+        'mailclub' => ['Mail Club', 'account.mailclub', 'account.mailclub*', 'account'],
+        'profile' => ['Perfil y privacidad', 'profile.edit', 'profile.edit', 'account'],
+        'explore_shop' => ['Tienda', 'shop.index', 'shop.index', 'explore'],
+        'explore_portfolio' => ['Portfolio', 'portfolio', 'portfolio', 'explore'],
+        'explore_exhibitions' => ['Exposiciones', 'exhibitions.index', 'exhibitions.index', 'explore'],
+        'explore_about' => ['Sobre mí', 'about', 'about', 'explore'],
+        'explore_contact' => ['Contacto', 'contact.create', 'contact.create', 'explore'],
+        'explore_cart' => ['Carrito', 'cart.show', 'cart.show', 'explore'],
     ];
 
-    protected $fillable = ['key', 'label', 'url', 'sort_order', 'is_active'];
+    protected $fillable = ['key', 'section', 'label', 'url', 'sort_order', 'is_active'];
 
     protected function casts(): array
     {
@@ -46,21 +58,21 @@ class AccountNavigationLink extends Model
         $existing = static::query()->whereIn('key', array_keys(self::BUILT_IN))->pluck('key')->all();
         $order = 0;
 
-        foreach (self::BUILT_IN as $key => [$label]) {
+        foreach (self::BUILT_IN as $key => [$label, , , $section]) {
             $order += 10;
 
             if (! in_array($key, $existing, true)) {
-                static::query()->create(['key' => $key, 'label' => $label, 'sort_order' => $order, 'is_active' => true]);
+                static::query()->create(['key' => $key, 'section' => $section, 'label' => $label, 'sort_order' => $order, 'is_active' => true]);
             }
         }
     }
 
     /** @return Collection<int, static> */
-    public static function menu(): Collection
+    public static function menu(string $section = 'account'): Collection
     {
         static::syncBuiltIn();
 
-        return static::query()->active()->get();
+        return static::query()->where('section', $section)->active()->get();
     }
 
     public function isCurrent(): bool

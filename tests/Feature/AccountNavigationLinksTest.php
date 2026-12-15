@@ -47,6 +47,18 @@ class AccountNavigationLinksTest extends TestCase
         Livewire::test(ManageAccountNavigationLinks::class)
             ->assertSuccessful();
 
-        $this->assertDatabaseCount('account_navigation_links', 7);
+        $this->assertDatabaseCount('account_navigation_links', 13);
+    }
+
+    public function test_explore_bar_links_can_be_hidden_from_the_database(): void
+    {
+        $user = User::factory()->create(['role' => 'customer']);
+        AccountNavigationLink::syncBuiltIn();
+        AccountNavigationLink::where('key', 'explore_portfolio')->update(['is_active' => false]);
+
+        $this->actingAs($user)->get(route('account.dashboard'))
+            ->assertOk()
+            ->assertDontSee('>Portfolio</a>', false)
+            ->assertSee('>Tienda</a>', false);
     }
 }

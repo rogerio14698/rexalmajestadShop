@@ -22,16 +22,13 @@
 
 <nav class="account-public-nav" aria-label="Navegación al sitio público">
     <span class="account-public-nav__label">Explorar sitio:</span>
-    <a href="{{ route('shop.index') }}">Tienda</a>
-    <a href="{{ route('portfolio') }}">Portfolio</a>
-    <a href="{{ route('exhibitions.index') }}">Exposiciones</a>
-    <a href="{{ route('about') }}">Sobre mí</a>
-    <a href="{{ route('contact.create') }}">Contacto</a>
-    <a href="{{ route('cart.show') }}">Carrito</a>
+    @foreach (\App\Models\AccountNavigationLink::menu('explore') as $link)
+        <a href="{{ $link->resolvedUrl() }}" @if ($link->isCurrent()) aria-current="page" @endif>{{ $link->label }}</a>
+    @endforeach
 </nav>
 
 <nav class="account-nav" aria-label="Secciones de cuenta">
-    @foreach (\App\Models\AccountNavigationLink::menu() as $link)
+    @foreach (\App\Models\AccountNavigationLink::menu('account') as $link)
         <a href="{{ $link->resolvedUrl() }}" @if ($link->isCurrent()) aria-current="page" @endif>{{ $link->label }}</a>
     @endforeach
 </nav>

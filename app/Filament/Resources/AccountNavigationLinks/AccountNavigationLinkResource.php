@@ -7,6 +7,7 @@ use App\Models\AccountNavigationLink;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
@@ -36,6 +37,12 @@ class AccountNavigationLinkResource extends Resource
     {
         return $schema->components([
             TextInput::make('label')->label('Etiqueta')->required()->maxLength(60),
+            Select::make('section')->label('Dónde aparece')
+                ->options(AccountNavigationLink::SECTIONS)
+                ->default('account')
+                ->required()
+                ->disabled(fn (?AccountNavigationLink $record) => $record?->isBuiltIn())
+                ->helperText('«Menú de mi cuenta» son las secciones de /cuenta; «Explorar sitio» es la barra superior con enlaces al sitio público.'),
             TextInput::make('url')
                 ->label('Destino')
                 ->maxLength(255)
@@ -65,6 +72,8 @@ class AccountNavigationLinkResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('sort_order')->label('Orden')->sortable(),
+                TextColumn::make('section')->label('Sección')->badge()
+                    ->formatStateUsing(fn ($state) => AccountNavigationLink::SECTIONS[$state] ?? $state),
                 TextColumn::make('label')->label('Enlace')->searchable(),
                 TextColumn::make('url')->label('Destino')
                     ->formatStateUsing(fn ($state, AccountNavigationLink $record) => $record->isBuiltIn() ? 'Página de la cuenta' : $state),
