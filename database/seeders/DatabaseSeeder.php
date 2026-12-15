@@ -36,7 +36,7 @@ class DatabaseSeeder extends Seeder
             ExhibitionSeeder::class,
             LegalDocumentSeeder::class,
             PortfolioSeeder::class,
-            CustomerExampleSeeder::class,
+            CustomerUsersSeeder::class,
             SiteSettingSeeder::class,
             SocialLinkSeeder::class,
         ]);

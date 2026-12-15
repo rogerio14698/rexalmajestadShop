@@ -3,9 +3,9 @@
         <h1 id="admin-order-title">Pedido {{ $order->number }}</h1>
         <p>{{ $order->email }} · {{ $order->status->label() }}</p>
         <h2>Envío</h2>
-        <p>{{ implode(', ', array_filter($order->shipping_address_snapshot)) }}</p>
+        <p>{{ implode(', ', array_filter($order->shipping_address_snapshot ?? [])) ?: 'Sin dirección' }}</p>
         <h2>Facturación</h2>
-        <p>{{ implode(', ', array_filter($order->billing_address_snapshot)) }}</p>
+        <p>{{ implode(', ', array_filter($order->billing_address_snapshot ?? [])) ?: 'Sin dirección' }}</p>
         <h2>Artículos</h2>
         <ul>
             @foreach ($order->items as $item)

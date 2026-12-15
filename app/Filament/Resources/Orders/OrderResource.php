@@ -52,6 +52,12 @@ class OrderResource extends Resource
                 TextColumn::make('email')->label('Correo')->searchable(),
                 TextColumn::make('status')->label('Estado')->badge()
                     ->formatStateUsing(fn ($state) => $state instanceof OrderStatus ? $state->label() : (string) $state),
+                TextColumn::make('shipping_address_snapshot')->label('Dirección de envío')
+                    ->formatStateUsing(fn ($state) => is_array($state)
+                        ? implode(', ', array_filter([$state['recipient'] ?? null, $state['line_1'] ?? null, $state['line_2'] ?? null, trim(($state['postal_code'] ?? '').' '.($state['city'] ?? '')), $state['region_code'] ?? null, $state['country_code'] ?? null]))
+                        : '—')
+                    ->wrap(),
+                TextColumn::make('tracking_number')->label('Seguimiento')->placeholder('—'),
                 TextColumn::make('total_cents')->label('Total')
                     ->formatStateUsing(fn ($state, Order $record) => number_format((int) $state / 100, 2, ',', '.').' '.$record->currency),
                 TextColumn::make('created_at')->label('Fecha')->dateTime('d/m/Y H:i')->sortable(),
@@ -75,19 +81,28 @@ class OrderResource extends Resource
                 Action::make('preparing')
                     ->label('Marcar preparando')
                     ->visible(fn (Order $record) => $record->status === OrderStatus::Paid)
-                    ->action(fn (Order $record) => $record->update(['status' => OrderStatus::Preparing])),
+                    ->action(function (Order $record) {
+                        $record->update(['status' => OrderStatus::Preparing]);
+                        Notification::make()->title('Pedido en preparación')->success()->send();
+                    }),
                 Action::make('ship')
                     ->label('Marcar enviado')
                     ->visible(fn (Order $record) => in_array($record->status, [OrderStatus::Paid, OrderStatus::Preparing], true))
                     ->form([TextInput::make('tracking_number')->label('Nº de seguimiento')->maxLength(255)])
-                    ->action(fn (Order $record, array $data) => $record->update([
-                        'status' => OrderStatus::Shipped,
-                        'tracking_number' => $data['tracking_number'] ?? null,
-                    ])),
+                    ->action(function (Order $record, array $data) {
+                        $record->update([
+                            'status' => OrderStatus::Shipped,
+                            'tracking_number' => $data['tracking_number'] ?? null,
+                        ]);
+                        Notification::make()->title('Pedido marcado como enviado')->success()->send();
+                    }),
                 Action::make('delivered')
                     ->label('Marcar entregado')
                     ->visible(fn (Order $record) => $record->status === OrderStatus::Shipped)
-                    ->action(fn (Order $record) => $record->update(['status' => OrderStatus::Delivered])),
+                    ->action(function (Order $record) {
+                        $record->update(['status' => OrderStatus::Delivered]);
+                        Notification::make()->title('Pedido marcado como entregado')->success()->send();
+                    }),
                 Action::make('refund')
                     ->label('Reembolsar')
                     ->color('danger')
