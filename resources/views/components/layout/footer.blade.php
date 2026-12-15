@@ -20,12 +20,8 @@
         $seo = \App\Models\SeoSetting::resolved();
     @endphp
     @if ($seo['logo_url'])
-        @php
-            // URL relativa al host actual: evita contenido mixto/host erróneo si APP_URL no coincide con el dominio.
-            $footerLogo = parse_url($seo['logo_url'], PHP_URL_PATH) ?: $seo['logo_url'];
-        @endphp
         <a class="site-footer__brand" href="{{ route('home') }}">
-            <img src="{{ $footerLogo }}" alt="{{ $seo['profile_name'] ?? 'Rexalmajestad' }}" width="120" height="40" decoding="async">
+            <img src="{{ $seo['logo_url'] }}" alt="{{ $seo['profile_name'] ?? 'Rexalmajestad' }}" width="120" height="40" decoding="async">
         </a>
     @endif
     <nav aria-label="Navegación del pie">
