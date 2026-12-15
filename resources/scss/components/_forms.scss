@@ -48,7 +48,7 @@ textarea.form-field__control {
     resize: vertical;
 }
 
-// Señuelo anti-bot: fuera de pantalla (no display:none, para que los bots lo sigan rellenando).
+// Estilo alternativo para el señuelo anti-bot; el componente también usa el atributo hidden.
 .checkout-form__honeypot,
 .form-field:has(> .checkout-form__honeypot) {
     @include visually-hidden;

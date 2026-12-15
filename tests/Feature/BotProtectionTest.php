@@ -30,7 +30,7 @@ class BotProtectionTest extends TestCase
             $this->get(route($route))->assertOk()
                 ->assertSee('name="'.FormTrap::TOKEN_FIELD.'"', false)
                 ->assertSee('name="'.FormTrap::HONEYPOT_FIELD.'"', false)
-                ->assertSee('checkout-form__honeypot', false);
+                ->assertSee('class="checkout-form__honeypot" aria-hidden="true" hidden', false);
         }
     }
 

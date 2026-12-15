@@ -35,6 +35,19 @@ class PaymentFlowTest extends TestCase
         $this->assertGreaterThanOrEqual(35, config('commerce.stock_reservation_minutes'));
     }
 
+    public function test_paid_order_emails_keep_order_details_and_brand_colours(): void
+    {
+        [$order] = $this->pendingStripeOrder('cs_test_email');
+
+        foreach ([false, true] as $forAdmin) {
+            $html = (new OrderPaid($order, $forAdmin))->render();
+            $this->assertStringContainsString('#1f2a9e', $html);
+            $this->assertStringContainsString('#f4efe6', $html);
+            $this->assertStringContainsString($order->number, $html);
+            $this->assertStringContainsString($forAdmin ? 'Nuevo pedido pagado' : 'Gracias por tu compra', $html);
+        }
+    }
+
     public function test_stripe_checkout_keeps_cart_and_a_retry_does_not_collide_with_previous_reservation(): void
     {
         $artwork = $this->unitStockArtwork();

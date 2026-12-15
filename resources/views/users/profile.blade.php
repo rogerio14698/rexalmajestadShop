@@ -16,6 +16,7 @@
                 @method('PATCH')
                 <x-form-field name="name" label="Nombre" required autocomplete="name" :value="$user->name" />
                 <x-form-field name="email" label="Correo electrónico" type="email" required autocomplete="email" :value="$user->email" />
+                <x-form-field name="phone" label="Teléfono de contacto" type="tel" autocomplete="tel" maxlength="20" :value="$user->phone" />
                 <x-button type="submit">Guardar perfil</x-button>
             </form>
         </div>

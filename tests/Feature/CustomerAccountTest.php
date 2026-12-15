@@ -9,6 +9,7 @@ use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
@@ -61,6 +62,51 @@ class CustomerAccountTest extends TestCase
         $this->assertSame('Verificar mi correo', $mail->actionText);
         $this->assertStringContainsString('/verificar-correo/'.$user->getKey().'/', $mail->actionUrl);
         $this->assertStringContainsString('signature=', $mail->actionUrl);
+    }
+
+    public function test_profile_phone_can_be_saved_displayed_exported_and_removed(): void
+    {
+        $user = User::factory()->create();
+        $payload = ['name' => $user->name, 'email' => $user->email, 'phone' => '+34 600 123 456'];
+
+        $this->actingAs($user)->patch(route('profile.update'), $payload)->assertSessionHasNoErrors();
+        $this->assertSame($payload['phone'], $user->fresh()->phone);
+        $this->get(route('profile.edit'))->assertOk()
+            ->assertSee('name="phone"', false)
+            ->assertSee('value="+34 600 123 456"', false);
+        $this->assertStringContainsString($payload['phone'], $this->get(route('account.export'))->streamedContent());
+
+        $this->patch(route('profile.update'), array_merge($payload, ['phone' => '']))->assertSessionHasNoErrors();
+        $this->assertNull($user->fresh()->phone);
+    }
+
+    public function test_profile_rejects_invalid_phone_without_changing_saved_data(): void
+    {
+        $user = User::factory()->create(['phone' => '+34 600 123 456']);
+
+        $this->actingAs($user)->patch(route('profile.update'), [
+            'name' => $user->name,
+            'email' => $user->email,
+            'phone' => '<script>',
+        ])->assertSessionHasErrors('phone');
+
+        $this->assertSame('+34 600 123 456', $user->fresh()->phone);
+    }
+
+    public function test_verification_and_password_reset_emails_use_the_brand_theme(): void
+    {
+        $user = User::factory()->unverified()->create();
+        $user->sendEmailVerificationNotification();
+        $user->sendPasswordResetNotification('test-token');
+
+        $messages = Mail::mailer('array')->getSymfonyTransport()->messages();
+        $this->assertCount(2, $messages);
+        foreach ($messages as $message) {
+            $html = $message->getOriginalMessage()->getHtmlBody();
+            $this->assertStringContainsString('#1f2a9e', $html);
+            $this->assertStringContainsString('#f4efe6', $html);
+            $this->assertStringContainsString('<a ', $html);
+        }
     }
 
     public function test_registration_survives_a_smtp_failure_and_tells_the_user_to_resend(): void

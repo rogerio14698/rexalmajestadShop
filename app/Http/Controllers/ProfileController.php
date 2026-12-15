@@ -21,6 +21,7 @@ class ProfileController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:254', Rule::unique('users')->ignore($user->getKey())],
+            'phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+()\-\s.]*$/'],
         ]);
 
         if ($data['email'] !== $user->email) {

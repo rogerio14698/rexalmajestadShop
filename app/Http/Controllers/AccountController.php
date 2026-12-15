@@ -54,7 +54,7 @@ class AccountController extends Controller
         $user = $request->user()->load(['addresses', 'favorites', 'orders.items', 'orders.invoice']);
         $data = [
             'exported_at' => now()->toIso8601String(),
-            'profile' => $user->only(['name', 'email', 'created_at']),
+            'profile' => $user->only(['name', 'email', 'phone', 'created_at']),
             'addresses' => $user->addresses,
             'favorites' => $user->favorites->map->only(['id', 'slug', 'title']),
             'orders' => $user->orders->map(fn (Order $order) => [
