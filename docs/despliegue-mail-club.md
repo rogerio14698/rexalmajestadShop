@@ -87,7 +87,7 @@ Todas son aditivas (no borran ni modifican datos existentes). Probadas con `migr
 
 - **Duplicados**: si Stripe notifica una segunda suscripción viva para el mismo cliente, se escribe un log `CRITICAL` ("suscripción duplicada detectada"). Cancela una desde el panel de Stripe y reembolsa si procede. Configura alertas sobre logs `CRITICAL`.
 - **Webhooks**: Stripe → Webhooks → entregas fallidas. La app responde 500 ante errores transitorios y Stripe reintenta; los eventos repetidos se ignoran.
-- **Admin**: *Mail Club → Suscriptores* es solo lectura. El estado de una suscripción solo lo cambian Stripe y sus webhooks.
+- **Admin**: *Mail Club → Suscriptores* es solo lectura. La columna **Teléfono** muestra el número de contacto del perfil, no el teléfono de la dirección de envío. El estado de una suscripción solo lo cambian Stripe y sus webhooks.
 - **Envíos**: nada se genera ni se marca como enviado solo. El administrador usa "Generar envíos para revisar" en cada edición.
 
 ## 8. Comprobaciones tras desplegar (manual)

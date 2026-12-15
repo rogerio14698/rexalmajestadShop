@@ -46,6 +46,7 @@ class MailClubSubscriberResource extends Resource
             ->columns([
                 TextColumn::make('owner.name')->label('Usuario')->searchable(),
                 TextColumn::make('owner.email')->label('Email')->searchable(),
+                TextColumn::make('owner.phone')->label('Teléfono')->placeholder('Sin teléfono')->toggleable(),
                 TextColumn::make('owner.stripe_id')->label('Cliente Stripe')->copyable()->toggleable(),
                 TextColumn::make('stripe_id')->label('Suscripción Stripe')->copyable()->searchable()->toggleable(),
                 TextColumn::make('stripe_status')->label('Estado Stripe')->badge(),

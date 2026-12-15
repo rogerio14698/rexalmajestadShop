@@ -235,6 +235,22 @@ class MailClubTest extends TestCase
         $this->assertDatabaseHas('navigation_links', ['key' => 'mail-club']);
     }
 
+    public function test_only_admins_can_see_subscriber_profile_phones_in_the_list(): void
+    {
+        [$customer] = $this->subscriber('con-telefono@example.test', 'sub_with_phone');
+        $customer->update(['phone' => '+34 600 123 456']);
+        $this->subscriber('sin-telefono@example.test', 'sub_without_phone');
+        $url = self::ADMIN_URL.'/mail-club-subscribers';
+
+        $this->actingAs($customer)->get($url)->assertForbidden()->assertDontSee('+34 600 123 456');
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)->get($url)->assertOk()
+            ->assertSee('Teléfono')
+            ->assertSee('+34 600 123 456')
+            ->assertSee('Sin teléfono');
+    }
+
     // ——— Área privada ———
 
     public function test_account_area_requires_authentication_and_verification(): void
