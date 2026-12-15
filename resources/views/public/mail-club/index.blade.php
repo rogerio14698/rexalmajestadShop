@@ -93,6 +93,9 @@
             @else
                 <p class="mailclub-empty">La próxima edición se está preparando. Pronto la verás aquí.</p>
             @endif
+            <p class="mailclub-ticket__actions">
+                <a class="button" href="{{ route('mailclub.archive') }}">Ver todas las ediciones</a>
+            </p>
         </section>
 
         <section class="mailclub-section" aria-labelledby="mailclub-how">
