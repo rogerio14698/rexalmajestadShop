@@ -23,7 +23,7 @@ class RegisteredUserController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'string', 'lowercase', 'email', 'max:254', 'unique:users,email'],
+            'email' => ['required', 'string', 'lowercase', 'email', 'max:254', 'unique:users,email', 'confirmed'],
             'password' => ['required', 'confirmed', Rules\Password::min(12)->letters()->numbers()],
         ]);
 

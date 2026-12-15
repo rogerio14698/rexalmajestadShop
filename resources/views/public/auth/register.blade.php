@@ -6,6 +6,8 @@
         <x-bot-trap />
             <x-form-field name="name" label="Nombre" required autocomplete="name" />
             <x-form-field name="email" label="Correo electrónico" type="email" required autocomplete="username" />
+            <x-form-field name="email_confirmation" label="Repite el correo electrónico" type="email" required autocomplete="email" />
+
             <x-form-field name="password" label="Contraseña (mínimo 12 caracteres, letras y números)" type="password" required autocomplete="new-password" />
             <x-form-field name="password_confirmation" label="Repite la contraseña" type="password" required autocomplete="new-password" />
             <x-button type="submit">Crear cuenta</x-button>
