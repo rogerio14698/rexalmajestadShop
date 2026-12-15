@@ -54,7 +54,18 @@ class MailClubShipmentResource extends Resource
                 TextColumn::make('status')->label('Estado')->badge()
                     ->formatStateUsing(fn ($state) => $state instanceof Status ? $state->label() : (string) $state),
                 TextColumn::make('address_snapshot')->label('Dirección')
-                    ->formatStateUsing(fn ($state) => is_array($state) ? implode(', ', array_filter($state)) : 'SIN DIRECCIÓN')
+                    ->formatStateUsing(function ($state, MailClubShipment $record) {
+                        if (is_array($state)) {
+                            return implode(', ', array_filter($state));
+                        }
+
+                        // Sin snapshot guardado: se muestra la dirección actual del suscriptor, que se guardará al marcar o preparar.
+                        $current = app(ShipmentService::class)->snapshot($record->user);
+
+                        return $current
+                            ? implode(', ', array_filter($current)).' (pendiente de guardar: se fijará al preparar o marcar)'
+                            : 'SIN DIRECCIÓN';
+                    })
                     ->wrap(),
                 TextColumn::make('carrier')->label('Transporte')->toggleable(),
                 TextColumn::make('tracking_number')->label('Seguimiento')->toggleable(),

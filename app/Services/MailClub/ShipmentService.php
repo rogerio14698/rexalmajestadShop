@@ -69,6 +69,11 @@ class ShipmentService
                 throw ValidationException::withMessages(['shipment' => 'El aviso de envío ya se ha enviado al cliente; no se puede desmarcar.']);
             }
 
+            // Envíos creados antes de que el suscriptor tuviera dirección: se completa el snapshot ahora.
+            if (empty($locked->address_snapshot) && $locked->status !== Status::Cancelled) {
+                $locked->update(['address_snapshot' => $this->snapshot($subscription->owner)]);
+            }
+
             if ($marked && ($locked->status === Status::Cancelled || empty($locked->address_snapshot))) {
                 throw ValidationException::withMessages(['shipment' => 'No se puede marcar: el envío está cancelado o el suscriptor no tiene dirección de envío.']);
             }
@@ -133,6 +138,11 @@ class ShipmentService
                 throw ValidationException::withMessages([
                     'status' => "No se puede pasar un envío de «{$locked->status->label()}» a «{$to->label()}».",
                 ]);
+            }
+
+            if ($to === Status::Prepared && empty($locked->address_snapshot)) {
+                $locked->address_snapshot = $this->snapshot($locked->user);
+                $locked->save();
             }
 
             if ($to === Status::Prepared && empty($locked->address_snapshot)) {
