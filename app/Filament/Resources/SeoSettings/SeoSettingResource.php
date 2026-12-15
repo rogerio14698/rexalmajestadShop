@@ -16,6 +16,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Validation\Rule;
 
 /** Datos de perfil para buscadores y redes (JSON-LD, og:image). Lo vacío usa los valores SEO_* del .env. */
 class SeoSettingResource extends Resource
@@ -59,14 +60,39 @@ class SeoSettingResource extends Resource
             TextInput::make('site_url')->label('URL principal del sitio')->url()->maxLength(255)
                 ->rule(fn () => fn (string $attribute, mixed $value, \Closure $fail) => ! $value || str_starts_with($value, 'https://') || $fail('La URL debe empezar por https://'))
                 ->placeholder(config('seo.site_url') ?: 'https://rexalmajestad.com/'),
-            FileUpload::make('image')->label('Imagen propia')->image()->disk('public')->directory('seo')
-                ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(4096)
-                ->helperText('Recomendada: 1200 × 630 px. Si la subes, tiene prioridad sobre la obra elegida.'),
+            self::publicImageUpload('image')->label('Imagen propia')->maxSize(4096)
+                ->helperText('JPG, PNG o WebP; hasta 4 MB. Se recomiendan 1200 × 630 px. Si la subes, tiene prioridad sobre la obra elegida.'),
             Select::make('image_artwork_id')->label('…o una obra de la web')->searchable()
                 ->options(fn () => Artwork::query()->published()->orderBy('id')->get()
                     ->mapWithKeys(fn (Artwork $artwork) => [$artwork->getKey() => $artwork->getTranslation('title', 'es')])->all())
                 ->helperText('Se usará la primera imagen de esa obra al compartir la web en redes y buscadores.'),
+            self::publicImageUpload('logo')->label('Logo de la web')->maxSize(2048)
+                ->helperText('Aparece en la cabecera de la web pública. JPG, PNG o WebP; hasta 2 MB.'),
+            self::publicImageUpload('favicon')->label('Favicon')->acceptedFileTypes(['image/png'])->maxSize(256)
+                ->rule(Rule::dimensions()->ratio(1))
+                ->validationMessages(['dimensions' => 'El favicon debe ser una imagen cuadrada.'])
+                ->helperText('Icono de la pestaña del navegador. PNG cuadrado, hasta 256 KB; se recomiendan 48 × 48 px.'),
         ])->columns(2);
+    }
+
+    private static function publicImageUpload(string $name): FileUpload
+    {
+        return FileUpload::make($name)
+            ->disk('public')->directory('seo')->visibility('public')
+            ->image()->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+            ->preventFilePathTampering()
+            ->getUploadedFileUsing(static function (FileUpload $component, string $file, string|array|null $storedFileNames): ?array {
+                $upload = $component->getUploadedFile($file, $storedFileNames);
+
+                if ($upload === null) {
+                    return null;
+                }
+
+                // FilePond descarga la imagen desde el panel, no desde el dominio público de APP_URL.
+                $path = parse_url($upload['url'], PHP_URL_PATH);
+
+                return is_string($path) && str_starts_with($path, '/') ? [...$upload, 'url' => $path] : null;
+            });
     }
 
     public static function table(Table $table): Table

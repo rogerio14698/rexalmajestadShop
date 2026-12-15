@@ -27,6 +27,9 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        @if ($seo['favicon_url'])
+            <link rel="icon" type="image/png" href="{{ $seo['favicon_url'] }}">
+        @endif
         <x-seo.meta :title="$title" :description="$description" :canonical="$canonical ?? request()->url()" :image="$image ?? \App\Models\SeoSetting::imageUrl()" :site-name="$seo['profile_name'] ?? 'Rexalmajestad'" :noindex="$noindex || $privatePage" />
         <script type="application/ld+json">{!! json_encode($siteSchema, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) !!}</script>
         <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -48,6 +51,13 @@
         </button>
 
         <div class="site-shell" data-menu-background>
+            @if ($seo['logo_url'])
+                <header class="site-brand">
+                    <a href="{{ route('home') }}">
+                        <img src="{{ $seo['logo_url'] }}" alt="{{ $seo['profile_name'] ?? 'Rexalmajestad' }}">
+                    </a>
+                </header>
+            @endif
             <main class="site-main" id="contenido" tabindex="-1">
                 {{ $slot }}
             </main>

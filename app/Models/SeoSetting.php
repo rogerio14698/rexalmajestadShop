@@ -11,7 +11,7 @@ class SeoSetting extends Model
 {
     protected $fillable = [
         'profile_name', 'job_title', 'description', 'email', 'telephone', 'city', 'region', 'country',
-        'site_url', 'image', 'image_artwork_id',
+        'site_url', 'image', 'image_artwork_id', 'logo', 'favicon',
     ];
 
     public function imageArtwork(): BelongsTo
@@ -25,17 +25,21 @@ class SeoSetting extends Model
     }
 
     /**
-     * Valores efectivos: lo guardado en el panel y, si está vacío, el valor por defecto de config/seo.php.
+     * Valores efectivos del panel, sus URLs de marca y los valores por defecto de config/seo.php.
      *
      * @return array<string, ?string>
      */
     public static function resolved(): array
     {
-        $stored = Schema::hasTable('seo_settings') ? (static::query()->first()?->only(array_keys(config('seo'))) ?? []) : [];
+        $setting = Schema::hasTable('seo_settings') ? static::query()->first() : null;
+        $stored = $setting?->only(array_keys(config('seo'))) ?? [];
 
         return collect(config('seo'))
             ->map(fn ($default, string $key) => filled($stored[$key] ?? null) ? $stored[$key] : (filled($default) ? $default : null))
-            ->all();
+            ->all() + [
+                'logo_url' => filled($setting?->logo) ? Storage::disk('public')->url($setting->logo) : null,
+                'favicon_url' => filled($setting?->favicon) ? Storage::disk('public')->url($setting->favicon) : null,
+            ];
     }
 
     /** URL absoluta de la imagen para buscadores y redes (og:image). */

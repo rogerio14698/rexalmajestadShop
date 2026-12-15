@@ -15,7 +15,7 @@ class SecurityHeaders
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-        $response->headers->set('Content-Security-Policy', $this->contentSecurityPolicy());
+        $response->headers->set('Content-Security-Policy', $this->contentSecurityPolicy($request));
 
         if ($request->isSecure()) {
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
@@ -35,12 +35,18 @@ class SecurityHeaders
         return $parts['scheme'].'://'.$parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : '');
     }
 
-    private function contentSecurityPolicy(): string
+    private function contentSecurityPolicy(Request $request): string
     {
         $scriptSrc = "'self' 'unsafe-inline' 'unsafe-eval'";
         $styleSrc = "'self' 'unsafe-inline' https://fonts.googleapis.com";
         $fontSrc = "'self' https://fonts.gstatic.com data:";
         $imgSrc = "'self' data: https:";
+        $workerDirective = '';
+
+        if ($request->routeIs('filament.admin.resources.seo-settings.*')) {
+            $imgSrc .= ' blob:';
+            $workerDirective = "worker-src 'self' blob:; ";
+        }
 
         // Imágenes subidas desde el panel: su URL usa APP_URL, que puede diferir del host actual (p. ej. admin.localhost en local).
         if ($appOrigin = $this->appOrigin()) {
@@ -64,6 +70,7 @@ class SecurityHeaders
 
         return "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; "
             .'form-action \'self\' https://checkout.stripe.com https://billing.stripe.com https://www.paypal.com https://www.sandbox.paypal.com; '
+            .$workerDirective
             ."img-src {$imgSrc}; style-src {$styleSrc}; font-src {$fontSrc}; script-src {$scriptSrc}; connect-src {$connectSrc};";
     }
 }

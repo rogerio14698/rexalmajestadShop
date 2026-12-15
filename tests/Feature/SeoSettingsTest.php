@@ -2,12 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Resources\SeoSettings\Pages\ManageSeoSettings;
 use App\Models\Artwork;
 use App\Models\SeoSetting;
 use App\Models\SocialLink;
 use App\Models\User;
+use Filament\Actions\Testing\TestAction;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportTesting\Testable;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class SeoSettingsTest extends TestCase
@@ -99,11 +105,66 @@ class SeoSettingsTest extends TestCase
         $this->get(route('contact.create'))->assertSee('Escribe a Rexalmajestad para consultas', false)->assertDontSee('Descripción global');
     }
 
+    public function test_saved_social_image_uses_a_same_origin_preview_in_the_admin_panel(): void
+    {
+        Storage::fake('public', ['url' => 'https://shop.example.test/storage']);
+        Storage::disk('public')->put('seo/social.png', UploadedFile::fake()->image('social.png')->get());
+        $settings = SeoSetting::current();
+        $settings->update(['image' => 'seo/social.png']);
+
+        $page = $this->editSeoSettings($settings);
+        $component = $page->instance();
+        $field = $component->getSchema($component->getMountedActionSchemaName())->getFlatFields()['image'];
+        $uploads = $field->getUploadedFiles();
+
+        $this->assertCount(1, $uploads);
+        $this->assertSame('/storage/seo/social.png', array_values($uploads)[0]['url']);
+        $this->assertSame('https://shop.example.test/storage/seo/social.png', SeoSetting::imageUrl());
+    }
+
+    public function test_admin_can_upload_logo_and_square_favicon_without_replacing_the_social_image(): void
+    {
+        Storage::fake('public', ['url' => 'https://shop.example.test/storage']);
+        $settings = SeoSetting::current();
+        $settings->update(['image' => 'seo/social.jpg']);
+        Storage::disk('public')->put('seo/social.jpg', UploadedFile::fake()->image('social.jpg')->get());
+
+        $this->get(route('home'))->assertDontSee('class="site-brand"', false)->assertDontSee('rel="icon"', false);
+
+        $this->editSeoSettings($settings)
+            ->set('mountedActions.0.data.logo.logo-upload', UploadedFile::fake()->image('logo.webp', 300, 100))
+            ->set('mountedActions.0.data.favicon.icon-upload', UploadedFile::fake()->image('favicon.png', 96, 48))
+            ->call('callMountedAction')
+            ->assertHasFormErrors(['favicon'])
+            ->set('mountedActions.0.data.favicon.icon-upload', UploadedFile::fake()->image('favicon.png', 48, 48))
+            ->call('callMountedAction')
+            ->assertHasNoFormErrors();
+
+        $settings->refresh();
+        Storage::disk('public')->assertExists([$settings->logo, $settings->favicon]);
+        $this->get(route('home'))->assertOk()
+            ->assertSee('rel="icon" type="image/png" href="https://shop.example.test/storage/'.$settings->favicon.'"', false)
+            ->assertSee('src="https://shop.example.test/storage/'.$settings->logo.'" alt="Rexalmajestad"', false)
+            ->assertSee('property="og:image" content="https://shop.example.test/storage/seo/social.jpg"', false);
+    }
+
     public function test_only_admins_reach_the_seo_section_in_the_panel(): void
     {
         $url = 'https://admin.rexalmajestad.com/admin/seo-settings';
 
         $this->actingAs(User::factory()->create(['role' => 'customer']))->get($url)->assertForbidden();
-        $this->actingAs(User::factory()->create(['role' => 'admin']))->get($url)->assertOk()->assertSee('Perfil y buscadores');
+        $response = $this->actingAs(User::factory()->create(['role' => 'admin']))->get($url)
+            ->assertOk()->assertSee('Perfil y buscadores');
+        $this->assertMatchesRegularExpression('/img-src [^;]*\bblob:/', $response->headers->get('Content-Security-Policy'));
+        $this->assertStringContainsString("worker-src 'self' blob:", $response->headers->get('Content-Security-Policy'));
+    }
+
+    private function editSeoSettings(SeoSetting $settings): Testable
+    {
+        Filament::setCurrentPanel('admin');
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+
+        return Livewire::test(ManageSeoSettings::class)
+            ->mountAction(TestAction::make('edit')->table($settings));
     }
 }
