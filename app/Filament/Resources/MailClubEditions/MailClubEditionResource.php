@@ -7,6 +7,7 @@ use App\Filament\Resources\MailClubEditions\Pages\CreateMailClubEdition;
 use App\Filament\Resources\MailClubEditions\Pages\EditMailClubEdition;
 use App\Filament\Resources\MailClubEditions\Pages\ListMailClubEditions;
 use App\Filament\Resources\MailClubEditions\RelationManagers\DigitalContentsRelationManager;
+use App\Filament\Support\SameOriginFileUploadPreview;
 use App\Models\MailClubEdition;
 use App\Services\MailClub\ShipmentService;
 use BackedEnum;
@@ -70,9 +71,11 @@ class MailClubEditionResource extends Resource
                 ])
                 ->defaultItems(0)->columnSpanFull(),
             FileUpload::make('cover_image')->label('Imagen de portada')->image()->disk('public')->directory('mail-club/editions')
-                ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(6144),
+                ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(6144)
+                ->getUploadedFileUsing(SameOriginFileUploadPreview::callback()),
             FileUpload::make('gallery')->label('Galería')->image()->multiple()->reorderable()->disk('public')->directory('mail-club/editions')
-                ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(6144)->columnSpanFull(),
+                ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(6144)
+                ->getUploadedFileUsing(SameOriginFileUploadPreview::callback())->columnSpanFull(),
             TextInput::make('video_url')->label('Vídeo público (URL https)')->url()->maxLength(255)
                 ->rule(fn () => fn (string $attribute, mixed $value, \Closure $fail) => ! $value || str_starts_with($value, 'https://') || $fail('La URL debe empezar por https://'))
                 ->helperText('Acepta enlaces https de iCloud (en Fotos/iCloud Drive: Compartir > Copiar enlace de iCloud), YouTube o Vimeo. Se abre en una pestaña nueva; iCloud no permite reproducirlo incrustado. Cualquiera con el enlace podrá verlo: para vídeos solo para suscriptores usa «Contenido digital».'),

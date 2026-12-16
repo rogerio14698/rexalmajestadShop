@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\MailClubItems;
 
+use App\Filament\Support\SameOriginFileUploadPreview;
 use App\Filament\Resources\MailClubItems\Pages\ManageMailClubItems;
 use App\Models\MailClubItem;
 use BackedEnum;
@@ -41,18 +42,7 @@ class MailClubItemResource extends Resource
             Textarea::make('description')->label('Descripción')->rows(3)->maxLength(1000),
             FileUpload::make('image')->label('Imagen')->image()->disk('public')->directory('mail-club/items')
                 ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(4096)
-                ->getUploadedFileUsing(static function (FileUpload $component, string $file, string|array|null $storedFileNames): ?array {
-                    $upload = $component->getUploadedFile($file, $storedFileNames);
-
-                    if ($upload === null) {
-                        return null;
-                    }
-
-                    // FilePond descarga la imagen desde el panel, no desde el dominio público de APP_URL (evita CORS).
-                    $path = parse_url($upload['url'], PHP_URL_PATH);
-
-                    return is_string($path) && str_starts_with($path, '/') ? [...$upload, 'url' => $path] : null;
-                }),
+                ->getUploadedFileUsing(SameOriginFileUploadPreview::callback()),
             TextInput::make('sort_order')->label('Orden')->numeric()->default(0),
             Toggle::make('is_active')->label('Visible')->default(true),
         ]);

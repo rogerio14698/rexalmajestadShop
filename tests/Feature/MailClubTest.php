@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\MailClubEditionStatus;
 use App\Enums\MailClubShipmentStatus;
 use App\Filament\Resources\MailClubEditions\Pages\CreateMailClubEdition;
+use App\Filament\Resources\MailClubEditions\Pages\EditMailClubEdition;
 use App\Filament\Resources\MailClubFaqs\Pages\ManageMailClubFaqs;
 use App\Filament\Resources\MailClubItems\Pages\ManageMailClubItems;
 use App\Filament\Resources\NavigationLinks\Pages\ManageNavigationLinks;
@@ -30,9 +31,11 @@ use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -224,6 +227,27 @@ class MailClubTest extends TestCase
         foreach (['mail-club-settings', 'mail-club-editions', 'mail-club-items', 'mail-club-faqs', 'mail-club-subscribers', 'mail-club-shipments', 'navigation-links'] as $page) {
             $this->get(self::ADMIN_URL.'/'.$page)->assertOk();
         }
+    }
+
+    public function test_mail_club_edition_images_use_same_origin_previews_in_the_admin_panel(): void
+    {
+        Storage::fake('public', ['url' => 'https://shop.example.test/storage']);
+        Storage::disk('public')->put('mail-club/editions/cover.jpg', UploadedFile::fake()->image('cover.jpg')->get());
+        Storage::disk('public')->put('mail-club/editions/gallery.jpg', UploadedFile::fake()->image('gallery.jpg')->get());
+
+        $edition = $this->edition('Con imágenes', 'con-imagenes', MailClubEditionStatus::Published, [
+            'cover_image' => 'mail-club/editions/cover.jpg',
+            'gallery' => ['mail-club/editions/gallery.jpg'],
+        ]);
+
+        Filament::setCurrentPanel('admin');
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+
+        $page = Livewire::test(EditMailClubEdition::class, ['record' => $edition->getKey()]);
+        $fields = $page->instance()->getSchema('form')->getFlatFields();
+
+        $this->assertSame('/storage/mail-club/editions/cover.jpg', array_values($fields['cover_image']->getUploadedFiles())[0]['url']);
+        $this->assertSame('/storage/mail-club/editions/gallery.jpg', array_values($fields['gallery']->getUploadedFiles())[0]['url']);
     }
 
     public function test_deleting_a_navigation_link_requires_explicit_confirmation(): void

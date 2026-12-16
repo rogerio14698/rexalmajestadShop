@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\SeoSettings;
 
+use App\Filament\Support\SameOriginFileUploadPreview;
 use App\Filament\Resources\SeoSettings\Pages\ManageSeoSettings;
 use App\Models\Artwork;
 use App\Models\SeoSetting;
@@ -81,18 +82,7 @@ class SeoSettingResource extends Resource
             ->disk('public')->directory('seo')->visibility('public')
             ->image()->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
             ->preventFilePathTampering()
-            ->getUploadedFileUsing(static function (FileUpload $component, string $file, string|array|null $storedFileNames): ?array {
-                $upload = $component->getUploadedFile($file, $storedFileNames);
-
-                if ($upload === null) {
-                    return null;
-                }
-
-                // FilePond descarga la imagen desde el panel, no desde el dominio público de APP_URL.
-                $path = parse_url($upload['url'], PHP_URL_PATH);
-
-                return is_string($path) && str_starts_with($path, '/') ? [...$upload, 'url' => $path] : null;
-            });
+            ->getUploadedFileUsing(SameOriginFileUploadPreview::callback());
     }
 
     public static function table(Table $table): Table
